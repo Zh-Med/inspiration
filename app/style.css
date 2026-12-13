@@ -99,8 +99,8 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 .collections-view .brand{font-size:26px;font-weight:650;letter-spacing:-.5px}
 .collection-search{background:#1c1c1e;border-radius:12px;padding:5px 12px;margin:6px 0 28px;color:#a7a3a0}
 .collection-search input{font-size:17px;height:34px}
-/* Four compact glass lenses share the scene's moving front light. */
-.collection-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;isolation:isolate}
+/* Five compact glass lenses share the scene's moving front light. */
+.collection-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%;isolation:isolate}
 .collection-card{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:6px;min-width:0;min-height:44px;aspect-ratio:1.12;padding:clamp(6px,1.8vw,10px);border-radius:14px;overflow:hidden;color:#fff8eb;background-color:#b8ad8c08;border:1px solid rgba(247,242,222,calc(.12 + var(--edge-light,.2)*.45));box-shadow:0 5px 13px #00000030,inset 0 1px 1px #ffffff4d,inset 1px 0 1px #fff9df24,inset 0 -1px 1px #a99b7338;transition:background-color .2s,transform .3s var(--ease)}
 .collection-card::before{content:'';position:absolute;z-index:-1;pointer-events:none;left:0;top:0;width:240px;height:200px;background:radial-gradient(ellipse at center,#fffaf052 0%,#dfdbc61a 32%,transparent 68%);transform:translate3d(calc(var(--reflection-x,0px) - 120px),calc(var(--reflection-y,0px) - 100px),0);opacity:var(--lamp-power,.35)}
 .collection-card::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset -1px -1px 1px #ffffff20;background:linear-gradient(145deg,#fffff5a3,transparent 30%,#e8e2c51f 55%,#ffffef70 78%,transparent);padding:1px;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:calc(.35 + var(--lamp-power,.35)*.65)}
@@ -111,7 +111,9 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 .collection-empty{grid-column:1/-1;color:var(--muted);padding-top:18px}
 
 
-@media(min-width:541px){.collection-card{padding:14px}.collection-card h2{font-size:18px}}
+@media(max-width:540px){.collection-card{padding:clamp(5px,1.4vw,7px);aspect-ratio:1}}
+@media(max-width:359px){.collection-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.collection-card h2{font-size:13px}}
+@media(min-width:541px){.collection-card{padding:clamp(7px,1.5vw,12px)}.collection-card h2{font-size:clamp(14px,2.5vw,18px)}}
 /* A quiet champagne pulse belongs to the name on every surface. */
 .masthead .brand{color:#e3d4b7;animation:brand-breath 6.8s ease-in-out infinite}
 @keyframes brand-breath{0%,100%{opacity:.74}45%{opacity:1}70%{opacity:.89}}
@@ -214,12 +216,32 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 
 /* News reads directly over the same moving sky as the collection overview. */
 .news-reading .article.news-article{background:transparent;color:#fff;box-shadow:none;border:0;border-radius:0;padding:22px 0 48px;margin:0;--ink:#fff;--muted:#fff;--accent:#fff;--soft:#ffffff24}
-.news-article h1{color:#fff;font-size:clamp(28px,5vw,38px);line-height:1.35;margin:0 0 24px;text-wrap:pretty}
-.news-byline{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 20px;color:#fff;font-size:14px;line-height:1.65}
+.news-reading #night-sky{opacity:.42}
+.news-article h1{color:#fff;font-size:clamp(28px,5vw,38px);line-height:1.28;margin:0 0 20px;text-wrap:pretty}
+.news-byline{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;color:#c3c3c4;font-size:.875rem;line-height:1.6}
 .news-source a{color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.news-article .news-summary .blog-original{margin-top:24px}
+.blog-original a{display:inline-flex;align-items:center;gap:7px;min-height:44px;color:#e3d4b7}
+.blog-original svg{width:17px;height:17px}
+.blog-text{margin-top:26px;max-width:65ch;overflow-wrap:anywhere}
+.blog-text p{white-space:pre-line}
+.blog-text a{color:#e3d4b7;text-decoration:underline;text-underline-offset:.18em}
+.news-article .blog-text h2,#reading-result .blog-text h2{font-size:1.23rem;font-weight:600;line-height:1.4;color:#f3e8d3;margin:1.7em 0 .7em}
+.blog-text blockquote{margin:1.2em 0;padding-left:1em;border-left:2px solid #e3d4b780}
+.blog-text pre{padding:14px;white-space:pre-wrap;background:#ffffff0c;border-radius:10px;font-size:.9em;line-height:1.55}
+.blog-text .blog-bullet{padding-left:1.2em;position:relative}
+.blog-bullet::before{content:'•';position:absolute;left:.2em;color:#e3d4b7}
+.news-article .blog-text .blog-bullet+.blog-bullet{margin-top:.55em}
+#reading-result .blog-text{margin-top:0}
 .news-byline time{font-variant-numeric:tabular-nums;white-space:nowrap}
-.news-article .news-summary h2{color:#fff;font-size:16px;font-weight:500;margin:38px 0 14px;letter-spacing:0}
-.news-article .news-summary p{color:#fff;font-size:17px;line-height:1.9;margin:0;max-width:65ch}
+.news-article .news-summary h2{color:#e3d4b7;font-size:1rem;font-weight:500;margin:32px 0 12px;letter-spacing:0}
+.news-article .news-summary p{color:#f2f2f3;font-size:1.0625rem;line-height:1.72;margin:0;max-width:65ch}
+.reading-large .news-article .news-summary p{font-size:1.2rem}
+/* Fade the last line before it reaches the fixed controls. Keep window scrolling. */
+@media(max-width:1024px){
+ .news-reading::after{content:"";position:fixed;inset:auto 0 0;height:calc(76px + env(safe-area-inset-bottom));background:#040405;box-shadow:0 -14px 18px 1px #040405;z-index:59}
+ html:has(.news-reading){scroll-padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+}
 .news-reading .masthead>#navigation-button{color:#fff}
 .news-reading ::selection{background:#ffffff30;color:#fff}
 
@@ -293,3 +315,5 @@ body.deck-view,body.collections-view{position:fixed;inset:0;width:100%;height:10
 #reading-result details p{font-size:.9rem}
 @media(prefers-contrast:more){.calendar-shortcut,.news-calendar{border-color:#a8afb8}}
 @media(prefers-reduced-motion:reduce){.calendar-shortcut:active{transform:none}}
+.news-article .news-summary p+p,.news-article .news-summary .source-links{margin-top:1.1em}
+.news-article .source-links a{text-decoration:underline;text-underline-offset:4px}

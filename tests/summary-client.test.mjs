@@ -17,8 +17,8 @@ test('only matching source revisions receive AI text; English originals and TLDR
  await client.enrich(data);assert.equal(calls,1);
 });
 test('network errors preserve reading data and service status is candid',async()=>{
- const client=setup(async()=>{throw Error('offline')});const data={stories:[item]};assert.equal(await client.enrich(data),data);assert.match(await client.status(),/暂时无法连接/);
- const disabled=setup(async()=>({ok:true,json:async()=>({mode:'news-summaries',enabled:false})}));assert.match(await disabled.status(),/尚未启用/);
+ const client=setup(async()=>{throw Error('offline')});const data={stories:[item]};assert.equal(await client.enrich(data),data);assert.match(await client.status(),/service unavailable/);
+ const disabled=setup(async()=>({ok:true,json:async()=>({mode:'news-summaries',enabled:false})}));assert.match(await disabled.status(),/not enabled/);
 });
 test('article lookup accepts analysis only for this revision and falls back to the item endpoint',async()=>{
  const v2={...record,schemaVersion:2,collection:'news',basis:'article-passages',impact:'可能改变比较方法。'};

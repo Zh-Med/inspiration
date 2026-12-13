@@ -46,6 +46,7 @@ class Parser(HTMLParser):
         node = self.current
         while node.parent:
             if node.tag == tag:
+                node.closed = True
                 self.current = node.parent
                 return
             node = node.parent
@@ -180,7 +181,22 @@ def nature_abstract(root, base):
     date = metas.get('citation_online_date', '').replace('/', '-')
     if section is None or not clean(section.text()) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date):
         raise ValueError('Public Nature Abstract or original online date missing')
-    return [dict(excerpt=clean(section.text())[:1800], articlePublishedAt=date, excerptKind='abstract')]
+    # Inline elements such as italics and superscripts must not introduce spaces
+    # into a gene name. Keep boundaries between structured abstract paragraphs.
+    def original(node):
+        if node.tag in ('script', 'style', 'nav', 'aside'):
+            return ''
+        value = ''.join(original(c) if isinstance(c, Node) else re.sub(r"\s+", " ", c) for c in node.children)
+        return value + ('\n' if node.tag in ('h2', 'h3', 'h4', 'p', 'br', 'li', 'div') else '')
+
+    text = '\n'.join(clean(line) for line in original(section).splitlines() if clean(line))
+    if (not getattr(section, 'closed', False) or not text or len(text) > 32000
+            or text.endswith(('...', '…')) or '\ufffd' in text):
+        raise ValueError('Missing or incomplete abstract')
+    doi = metas.get('citation_doi')
+    if doi and doi.lower() != '10.1038/' + urlparse(base).path.split('/')[-1].lower():
+        raise ValueError('Abstract DOI mismatch')
+    return [dict(excerpt=text, articlePublishedAt=date, excerptKind='abstract', abstractComplete=True)]
 
 
 def github_trending(root, base):
@@ -233,10 +249,75 @@ def tldr_story(root, base):
     return [dict(title=title, excerpt=summary, excerptTruncated=False)]
 
 
+def blog_body(root, base):
+    # Emit a small text vocabulary. Never pass publisher HTML to the client.
+    blocks, parts = [], []
+    skip = {'script', 'style', 'svg', 'nav', 'aside', 'form', 'button', 'iframe',
+            'video', 'audio', 'footer', 'header', 'template', 'noscript', 'object', 'canvas'}
+    kinds = {'li': 'bullet', 'pre': 'code', 'blockquote': 'quote',
+             **{f'h{i}': 'heading' for i in range(1, 7)}}
+
+    def flush(kind):
+        text = ''.join(p if isinstance(p, str) else p['text'] for p in parts).strip()
+        if text and text.lower() not in ('subscribe now', 'subscribe', 'share', 'leave a comment'):
+            blocks.append(dict(kind=kind, parts=parts.copy()))
+        parts.clear()
+
+    def visit(node, kind='paragraph'):
+        tag = node.tag
+        classes = (node.attrs.get('class') or '').split()
+        if tag in skip or 'hidden' in node.attrs or 'anchor' in classes or node.attrs.get('aria-hidden') == 'true':
+            return
+        if tag == 'br':
+            parts.append('\n')
+            return
+        if tag == 'a' and node.attrs.get('href'):
+            label = clean(node.text())
+            try:
+                href = urljoin(base, node.attrs['href'])
+                if label and urlparse(href).scheme == 'https' and len(href) <= 2048:
+                    parts.append(dict(text=label, href=href))
+                    return
+            except ValueError:
+                pass
+        block = kind != 'code' and (tag in kinds or tag in ('p', 'div', 'section', 'ul', 'ol', 'tr', 'figure', 'figcaption'))
+        if block:
+            flush(kind)
+            kind = kinds.get(tag, kind)
+        for child in node.children:
+            if isinstance(child, Node):
+                visit(child, kind)
+            else:
+                parts.append(child if kind == 'code' else re.sub(r'\s+', ' ', child))
+        if tag in ('td', 'th'):
+            parts.append(' · ')
+        if block:
+            flush(kind)
+
+    visit(root)
+    flush('paragraph')
+    if len(json.dumps(blocks, ensure_ascii=False)) > 350000:
+        return []
+    return blocks
+
+
+def blog_page(root, base):
+    host = urlparse(base).hostname
+    tag, css = {'www.jeffgeerling.com': ('section', 'body'),
+                'maggieappleton.com': ('article', None),
+                'minimaxir.com': ('div', 'post-content')}[host]
+    body = next((n for n in root.walk() if n.tag == tag and
+                 (not css or css in (n.attrs.get('class') or '').split())), None)
+    if not body or not getattr(body, 'closed', False):
+        raise ValueError('Missing article body')
+    return blog_body(body, base)
+
+
 raw = sys.stdin.buffer.read(2_000_001)
 if len(raw) > 2_000_000:
     raise ValueError('Oversized source page')
 parser = Parser()
 parser.feed(raw.decode('utf-8'))
 adapters = {'kimi': kimi, 'deepseek': deepseek, 'nature-cover': nature_cover, 'nature-abstract': nature_abstract, 'github-trending': github_trending, 'tldr-home': tldr_home, 'tldr-story': tldr_story}
+adapters.update({'blog-page': blog_page, 'blog-feed-body': blog_body})
 print(json.dumps(adapters[sys.argv[1]](parser.root, sys.argv[2]), ensure_ascii=False))

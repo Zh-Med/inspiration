@@ -15,17 +15,26 @@
   const p=document.createElement('p');p.textContent=text;result.append(p);
  }
  function sourceExcerpt(item){
-  const text=item.readmeExcerpt||item.body||item.summary;
+  const text=item.originalAbstract||item.editorialText||item.readmeExcerpt||item.body||item.summary;
   if(text)paragraph(text);
  }
  function display(record){
   result.replaceChildren();
   if(!record)return;
+  // Keep the English reading surface intact. Existing translations stay opt-in.
+  if(/\p{Script=Han}/u.test(record.text+(record.impact||''))){
+   const translation=document.createElement('details'),label=document.createElement('summary');
+   label.textContent='Chinese AI notes';translation.append(label);
+   for(const text of [record.text,record.impact,record.excerptSummary].filter(Boolean)){
+    const p=document.createElement('p');p.lang='zh';p.textContent=text;translation.append(p);
+   }
+   result.append(translation);return;
+  }
   paragraph(record.text);
   if(record.impact)paragraph(record.impact);
   if(record.model==='codex-preview'&&record.excerptSummary){
    const details=document.createElement('details'),label=document.createElement('summary'),p=document.createElement('p');
-   label.textContent='查看 DeepSeek 来源摘录摘要';p.textContent=record.excerptSummary;
+   label.textContent='View DeepSeek summary';p.textContent=record.excerptSummary;
    details.append(label,p);result.append(details);
   }
  }
@@ -37,22 +46,31 @@
   if(native)panel.showPopover();else panel.hidden=false;
   panel.scrollTop=0;trigger.setAttribute('aria-expanded','true');
   panel.querySelector('[data-provider-close]').focus({preventScroll:true});
-  if(!item){status.textContent='请打开一篇新闻、工具或论文，再点大脑查看解读。';return}
+  if(!item){status.textContent='Select a story, tool or paper to open Vision.';return}
+  if(item.collection==='bloggers'){
+   result.innerHTML=blogReading(item);return;
+  }
+  if(isPaper(item)){
+   if(readableItem(item)){paragraph('Original abstract');paragraph(item.originalAbstract);status.textContent='Abstract only · Full text not reviewed.'}
+   else status.textContent='Original abstract unavailable.';
+   return;
+  }
   const client=window.SummaryClient;
+  if(!client){sourceExcerpt(item);status.textContent=item.editorialText?'Editorial note':'Source excerpt';return}
   const previous=client.cached(item)||item.generatedSummary;
   display(previous);
-  status.textContent=previous?'':'正在读取这篇内容的解读…';
+  status.textContent=previous?'':'Loading notes…';
   const current=()=>ticket===generation&&opened()&&location.hash===route&&currentReadingItem()?.id===item.id;
   try{
    const record=await client.lookup(item);
    if(!current())return;
    display(record||previous);
    if(!record&&!previous)sourceExcerpt(item);
-   status.textContent=record||previous?'':'这篇内容还没有中文解读。';
+   status.textContent=record||previous?'':'No notes yet.';
   }catch{
    if(!current())return;
    if(!previous)sourceExcerpt(item);
-   status.textContent=previous?'当前显示已缓存的解读。':'暂时无法读取解读，联网后可重新打开。';
+   status.textContent=previous?'Showing saved notes.':'Notes unavailable. Try again when online.';
   }
  }
  trigger.addEventListener('click',open);

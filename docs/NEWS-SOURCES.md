@@ -1,120 +1,90 @@
-# 来源扩充与封面核验
+# 来源清单与核验
 
-## TLDR摘录补全（2026-11-15，最新）
+活动配置见 [server/config.mjs](../server/config.mjs) 和 [专科文献查询](../server/medicine.mjs)。配置中的 21 个新闻和期刊入口包括暂时不可达的来源。每轮运行的实际状态见站点 `data/health.json`。
 
-用户反馈 TLDR 阅读页文本提前截断。已移除“标题＋摘录合计最多25词”的本地限制，改为保留发布方 `kf-row-summary` 的完整清洗文本，并仅剔除末尾的“Open article →”导航标签；当天已固定的旧版不完整条目会按原顺序定点补抓，不改变前10篇选择。2026-11-15 实际刷新10/10成功，10条摘要为49–79词，截断标记与末尾导航标签均为0；TLDR页面和原始出处入口保持不变。全部43项测试、语法检查和静态构建通过，本地 `dist/` 已重建，未上传部署。
+## 启用入口
 
-## TLDR恢复应用内阅读（2026-11-15，最新）
-
-按用户最新指示恢复点击纸页进入应用内英文短摘录详情，底部提供Read on TLDR与Original article两个链接，取消点击纸页直接外跳。75%原文复制未实施；保持短摘录，不调用模型、不翻译。外壳缓存v63，以下官方直达描述保留为历史记录，以本节为准。
-
-## TLDR 官方阅读入口（2026-11-15，最新）
-
-按用户确认的方案，点击TLDR当前纸页或收藏条目直接打开官方story页面的新标签，完整阅读由官方提供，不经过本地短摘录详情。原书架保留位置；历史story深链提供英文直达入口。每日10篇、来源顺序、材质和手势不变，不调用DeepSeek或翻译。外壳缓存v62，本地变更，未上传部署。下节短摘录展示描述为此前实现记录，由本节取代。
-
-## TLDR 独立书架（2026-11-15）
-
-使用项目真实 HTTP 请求读取首页及前 10 篇详情，均成功解析，10 条英文短摘录已存入本地独立 `tldrIssues`。仅接受正文新闻卡片，跳过广告；每批前 10 篇，不按兴趣重排、不向 News/Medicine 合并，不调用任何模型。页面是汇编来源，摘录不代表原始报道已被独立核实。
-
-以北京时间 08:00 划分批次，首次成功取得的列表固定，重复执行补抓失败详情；不足 10 条时只展示实际读到的内容，不用后续文章补位。每日重新请求，不依赖跨日304。缺少发布日期时保留 `publishedAt:null`，UI 明示 Collected。保留英文标题和发布方完整短摘录，完整内容由 TLDR 和原始出处链接打开，不批量转载完整正文。
-
-本地 `collect` / `--news-only` 包含 TLDR；`--tldr-only` 可单独更新。独立书架复用纸张、呼吸、拖动和阅读转场；总览改为 2×2，保留原卡片尺寸。静态构建导出详情，离线缓存保留最近3批；本机服务保留30批。尚未上传、部署或实现系统通知。
-
-验证：43项测试、语法检查和静态构建通过；独立临时Chrome在320/390/800宽度检查四栏入口、卡片尺寸、10内容页＋5空白页、英文详情与来源链接、阅读返回和Reduce Motion，页面异常0。已查看实际截图；未将Chrome模拟视图当作iPhone/WebKit真机验收。外壳缓存v61。
-
-## 最新：用户来源列表与两本子刊接入
-
-2026-11-15，用户授权加入两本子刊及所列网站。此处“接入”指本地采集、阅读、导出和来源配置；系统Web Push仍未实现，未上传/部署，不声称手机已能收到通知。
-
-直接HTTP核查用户13个入口：OpenAI、Anthropic News、DeepMind、NVIDIA均HTTP200，复用原源；The Decoder（10条）、Ars Technica AI（20条）、MIT Technology Review AI（10条）、TechCrunch AI（20条）、Simon Willison（30条）均HTTP200且有日期/摘录，已作为5个新源加入。GitHub Trending首次直接HTTP200，已适配工具发现；后一轮列表请求超时，随后复用本轮已直接取得的列表，通过真实仓库API核对7个AI/科研候选，已进入工具列表。Hacker News连接超时、两个Reddit RSS为 `Network ECONNRESET`，均未收到HTTP响应，列入停用候选，不把它们说成403或采集成功。
-
-- 活动新闻/期刊配置21个，另1个Trending项目发现源；3个社区入口未启用。媒体为 `media-report`，Simon Willison为 `author-commentary`，社区候选为 `community-observation`；均与官方自述区分。
-- 两本子刊已加入活动源，官方本期封面明确DOI→本期论文→公开Abstract。实际取得Neuroscience 2026-11封面及1269字符Abstract、Machine Intelligence 2026-10封面及1252字符Abstract（不含此前核查统计的Abstract标签）；原始在线日期分别2026-09-10和2026-09-28。
-- 月刊只给年月，`issuePublishedAt` 留空，`issueMonth`保留月份；论文在线日单独保留。不编造封面发布日、不把旧论文塞进当天日报。Medicine额外保留各子刊最新封面并缓存，详情同时显示论文日期与封面月份、可回到官方封面证据。
-- 本次没有新增系统推送服务，也没有读写或部署可访问生产密钥的代码。下方旧记录中“子刊尚未接入/14源”由本节更新取代。
-- 最终本地复核：两轮实际采集共新增92条新闻/期刊事件（5个媒体/作者源90条、两个子刊2条），Trending新增7个元数据核对候选。新闻源20/21正常，Hugging Face仍超时。40项测试、语法检查、静态构建和导出核对通过；导出150条历史入选内容、51工具、25期日报，确认两个子刊保留Abstract和原始在线日期。只做本地实现，不声称线上或手机推送验证成功。
-
-## Nature子刊：封面到Abstract的直接请求验证
-
-2026-11-15，用户询问Nature Neuroscience和Nature Machine Intelligence。本轮全部使用项目HTTP请求器实测；两本期刊均经官方公开无Cookie跳转后HTTP200，没有403。首次请求被项目原先仅允许 `/nature/` 的跨域跳转规则拒绝（303，不是403）；已把公开跳转白名单扩展到 `/neuro/`、`/natmachintell/`，文章页只允许返回原始的精确 `/articles/…` 路径，不允许跳转到其他文章或期刊。未使用网页检索工具结果充当爬虫采集结果。
-
-| 期刊 | 实际本期封面页 | 官方封面关联 | 论文页与Abstract |
-| --- | --- | --- | --- |
-| Nature Neuroscience | [Volume 29 Issue 11, November 2026](https://www.nature.com/neuro/volumes/29/issues/11)，HTTP200 | 封面主题“Disentangling neural manifolds”，封面说明中的See Article明确指向 DOI `10.1038/s41593-026-02429-3` | [论文页](https://www.nature.com/articles/s41593-026-02429-3)HTTP200；提取到Abstract段落约1278字符（含段落标签）。正式标题为“Representational learning by optimization of neural manifolds in an olfactory memory network”。 |
-| Nature Machine Intelligence | [Volume 8 Issue 10, October 2026](https://www.nature.com/natmachintell/volumes/8/issues/10)，HTTP200 | 封面主题“Downscaling climate projections with GenFocal”，封面说明明确链接 DOI `10.1038/s42256-026-01308-7` | [论文页](https://www.nature.com/articles/s42256-026-01308-7)HTTP200；提取到Abstract段落约1261字符（含段落标签）。正式标题为“Regional climate risk assessment from climate models using probabilistic machine learning”。 |
-
-可获取封面关联和公开摘要的链路已验证；当前仅验证这两个实际样本，不代表全部子刊、全部期次或所有摘要长期可读。两个 `/current-issue` 本轮分别返回11月和10月刊，按实际返回记录，不推测更新到11月。两本月刊页面的刊期只有年月，不将其伪造成某一天；正式自动入库需支持月精度刊期，独立保留论文原始在线日期与封面观察时间。
-
-本轮没有把两本子刊加入活动 `feeds`，活动来源仍14个；未上传、部署或发送推送。HTTP请求器增加了严格范围的公开跳转支持，15项相关测试、JS语法与diff检查通过。未登录、未读取用户凭据、未下载PDF；只提取公开Abstract，未收集论文正文作为内容。
-
-## 最新：直接HTTP复核与期刊停止接入
-
-2026-11-15北京时间11:11起，用户要求核查Anthropic博客、Hugging Face与此前五刊，并明确持续403即放弃。以下使用本机项目 `createFetcher()` 的真实请求结果，不以网页检索工具或搜索缓存代替；未登录或更换身份，期刊返回403后没有再尝试其文章/RSS/替代域名。
-
-| 直接请求入口 | 本轮结果 | 处理 |
+| 类型 | 来源 | 保存的证据 |
 | --- | --- | --- |
-| `https://www.anthropic.com/news` | HTTP 200，解析29条 | 保留原新闻源。 |
-| `https://www.anthropic.com/engineering` | HTTP 200，现有解析器读到4条带日期记录 | 新增Engineering博客源；补读同源短描述，符合30天窗口才入库。 |
-| `https://www.anthropic.com/research` | HTTP 200，现有解析器读到5条带日期记录 | 新增Research博客源；不据此宣称完整抓取所有历史文章。 |
-| `https://huggingface.co/blog` | `Network UND_ERR_CONNECT_TIMEOUT`，没有收到HTTP响应 | 当前本机不可达，不能标为访问成功，也不是403。 |
-| `https://huggingface.co/blog/feed.xml` | `Network UND_ERR_CONNECT_TIMEOUT`，没有收到HTTP响应 | 保留原源降级状态。 |
-| `https://jamanetwork.com/journals/jama` | HTTP 403 | 停止接入JAMA，包括Editor’s Choice，不再自动尝试。 |
-| `https://www.nature.com/nature/current-issue` | 官方公开跳转后HTTP 200；解析1条明确封面关联，短介绍500字符 | 保留Nature封面源；此为封面介绍，不能写成论文Abstract采集成功。 |
-| `https://www.science.org/toc/science/current` | HTTP 403 | 停止接入。 |
-| `https://www.thelancet.com/journals/lancet/issue/current` | HTTP 403 | 停止接入。 |
-| `https://www.nejm.org/toc/nejm/current` | 本轮连接超时，没有HTTP响应；早前曾HTTP 403 | 停止接入；本轮结果不伪报为403。 |
+| 官方发布 | OpenAI News、Google AI、Google DeepMind、NVIDIA Blog／Newsroom、Anthropic Newsroom／Engineering／Research、Kimi Research、DeepSeek Updates、Hugging Face、Microsoft Research、PyTorch | 英文标题、发布日期、链接和发布方摘录 |
+| 媒体和作者 | The Decoder、Ars Technica AI、MIT Technology Review AI、TechCrunch AI、Simon Willison | 分别标为媒体报道和作者评论 |
+| 期刊 | Nature、Nature Neuroscience、Nature Machine Intelligence | 官方封面说明与论文 DOI；本地三个期刊均要求公开原始 Abstract 和在线日期 |
+| 专科文献 | Europe PMC 的 MED 记录，消化内科、心内科分开检索 | 期刊、PMID、DOI、索引日期、原始摘要和文献类型，单列统计 |
+| 科研工具 | GitHub 搜索、GitHub Trending | 用公开仓库 API 核对身份、更新时间与热度，独立于新闻源计数 |
+| 作者文章 | Bloggers | 15 个订阅源，滚动展示最近 10 篇，保留英文原标题与原站入口 |
+| 独立阅读栏目 | TLDR | 首页顺序、发布方摘录、TLDR 页面和原文链接，独立于 News 排序 |
 
-当前活动配置14源，其中包含可能暂时不可达的Hugging Face；四个停用期刊仍保留来源档案，但不在活动采集列表。下方旧核查保留为历史证据，“待核验”状态由本节停用决定取代。以上只代表此次本机运行，不证明GitHub托管执行器的可达性或长期稳定性。
+## 2026-12-13 Bloggers 本地采集核验
 
-本地流水线复核于北京时间11:13—11:14完成：复用本轮已取得的两个Anthropic列表响应，文章短描述均由实际HTTP请求补读，新增Engineering 1条、Research 3条，全部有发布方短描述（176／139／155／223字符）。其他活动源照常采集，Hugging Face超时使本轮整体部分成功；四个停用期刊没有再被请求。语法检查、20项相关回归测试、静态构建和文档链接检查通过；导出116条历史入选内容、44工具、24期日报。改动未上传或部署。
+### 学习与科研实践
 
-核查日期：2026-11-15（北京时间）。用户要求新增 Kimi、DeepSeek，移除 arXiv q-bio.NC，并探索五本期刊的封面文章；随后明确选择**只收官方确认的封面文章**，不以当期主推、编辑精选或整期目录替代。本次仅实施和验证本地采集，未上传或部署，也未接通系统 Web Push。
+选源参考 Simon Willison 的 [Beep Locator](https://simonwillison.net/2026/Nov/9/mysterious-beeps/)。他把几台设备变成定位声源的工具，拍手测试，再移动设备缩小范围。优先寻找作者亲自遇到问题、搭出工具、检验结果并写明失败之处的记录。常规家务、旅行规划和提示词合集优先级低。
 
-## 新增 AI 来源
+2026-12-13 用 Chrome DevTools MCP 查看下列公开原文，按作者选取 5 个 RSS 或 Atom 来源。下面是代表作，保留原始日期。日常书架按时间合并[全部 15 个来源](../server/config.mjs)，不置顶旧文，作者的其他话题也会进入候选。
 
-| 来源 | 官方入口 | 采集方式与状态 |
-| --- | --- | --- |
-| Kimi / Moonshot AI | [Research Blog](https://www.kimi.com/en/blog/) | HTTP 200；读取带日期的研究卡片，按URL合并桌面/手机重复项，补读同站文章meta description。实际解析10条卡片；30天范围内本轮1条。 |
-| DeepSeek | [Change Log](https://api-docs.deepseek.com/updates/) | HTTP 200；按正文日期与子标题拆分，每个子标题锚点是独立条目。本轮实际解析25项；30天范围内3项。无需模型API或密钥。 |
+| 作者与订阅 | 代表作及可借鉴的做法 |
+| --- | --- |
+| [Lucas Gerads](https://lucasgerads.com/atom.xml) | [让 Claude Code 对照电路仿真和示波器实测](https://lucasgerads.com/blog/lecroy-mcp-spice-demo/)。把原来靠目测的时间轴对齐交给程序，方便逐段比较预测与实测波形。 |
+| [Sushmey](https://sushmey.substack.com/feed) | [只记得研究问题，如何找回那篇论文](https://sushmey.substack.com/p/i-built-a-research-agent-you-can)。作者公开了几轮无效检索和改写查询的过程。另见[从已读论文寻找可延伸的问题](https://sushmey.substack.com/p/can-ai-find-your-next-research-idea)，查新仍需人工复核。 |
+| [Enrico Bertini · FILWD](https://filwd.substack.com/feed) | [把前注意加工做成视觉小实验](https://filwd.substack.com/p/teaching-data-visualization-with-f5e)。读完概念，自己试试能否一眼发现干扰项中的目标。 |
+| [Thomas Marquart · tmy.se](https://tmy.se/atom) | [给天文预印本日报加一篇最值得质疑的论文](https://tmy.se/odd-jobs-for-claude)。要求模型说明质疑依据，再回到论文中检查预测是否事后调过参数。模型提出的疑点只作核查线索。 |
+| [Nick Hagar · Working Copy](https://attentionmarkets.substack.com/feed) | [用 100 条科学主张测试摘要能否支持结论](https://attentionmarkets.substack.com/p/small-decisions-at-scale)。对照基准答案，观察提高置信门槛后准确率和覆盖量怎样变化。 |
 
-DeepSeek不以模型回答作为检索证据。日志的历史更新可能保留在同一页面，故只对此适配器保留安全标题锚点；其他来源继续默认去掉URL fragment。新发现的旧新闻按原发布日期回填，不塞进今天。
+延伸阅读：[Amos Grünebaum 如何用 AI 搭建 PubEvi](https://mdintelligence.substack.com/p/retracted-but-still-cited-why-i-built)。作者用实际论文测试工具能否找出引用链中的撤稿记录。发现引用关系后仍须核查原文如何使用该证据。此处仅选读单篇，未加入订阅。以上均为作者自述，未独立运行工具或复现实验。
 
-## 期刊核验
+以下结果来自本地个人采集。GitHub Pages 的博客条目通过链接打开原文。北京时间 17:41 启动本地实采。15 个来源均成功，共解析 371 条、370 条通过初筛。新选的 5 个来源共解析 62 条，62 条通过初筛，只有 Enrico Bertini 的[开源数据分析技能](https://filwd.substack.com/p/developing-and-researching-open-source)进入最近 10 篇。检查临时静态构建，书架与单篇数据一致，旧来源已移出。10 篇均取得正文，6 篇来自订阅，4 篇来自公开文章页。
 
-| 期刊 | 已读取的官方入口 | 封面关联结论 | 当前处理 |
-| --- | --- | --- | --- |
-| Nature 主刊 | [本期页面](https://www.nature.com/nature/current-issue)、[实际刊期](https://www.nature.com/nature/volumes/659/issues/8140) | 封面说明提供DOI链接，并能与本期论文条目对应；本轮确认1篇。 | 已启用严格封面采集。 |
-| JAMA 主刊 | [官方RSS目录](https://jamanetwork.com/pages/rss/)、[当期RSS](https://jamanetwork.com/rss/site_3/67.xml)、[本期页面](https://jamanetwork.com/journals/jama/currentissue) | RSS可读取；本期页面读取结果不稳定，目录/摘要未建立明确的封面与论文对应关系。 | 待核验，不启用当期文章采集。 |
-| Science 主刊 | [当期RSS](https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=science)、[本期页面](https://www.science.org/toc/science/current) | RSS实际HTTP 200、44条；本期页和实际刊期页HTTP 403，RSS无已确认的封面归属。 | 待核验；不从目录顺序猜封面。 |
-| The Lancet 主刊 | [本期页面](https://www.thelancet.com/journals/lancet/issue/current)、[Lancet RSS](https://www.thelancet.com/rssfeed/lancet_current.xml)、[Elsevier官方RSS](https://rss.sciencedirect.com/publication/science/01406736) | Lancet页面/RSS受HTTP 403限制；出版方Elsevier RSS可读取，但为文章列表，无法确认封面关联。 | 待核验；不以出版方目录替代封面。 |
-| New England Journal of Medicine（NEJM） | [官方RSS说明](https://www.nejm.org/rss-feed)、[当期RSS](https://www.nejm.org/action/showFeed?jc=nejm&type=etoc&feed=rss)、[本期页面](https://www.nejm.org/toc/nejm/current) | RSS实际HTTP 200；本期页HTTP 403，尚无明确封面标记。RSS的 `coverDate` 仅是刊期日期，不证明某篇上封面。 | 待核验，不启用普通当期文章。 |
+按本次快照回放，截至 12 月 13 日，30 个业务日中有 42 篇、20 天更新，60 个业务日中有 85 篇、43 天更新。两个窗口最长连续空档均为 4 天。Lucas 与 Thomas 最近的订阅文章分别在 4 月和 8 月，适合作为低频来源。回放只能估计供稿频率。
 
-未登录、未购买、未下载期刊PDF/封面图片、未使用第三方转发或规避访问限制。浏览器连接超时，改用只读检索和实际HTTP请求；可被搜索工具读取的页面不等于定时采集器一定可读，以运行结果分别记录。
+### 扩充前的 10 个来源
 
-## JAMA Editor’s Choice 可读性补查
+原有来源包含 One Useful Thing、Max Woolf、Maggie Appleton、AI as Normal Technology、Simon Willison、Interconnects、Chips and Cheese、Understanding AI、Jeff Geerling、Dwarkesh Podcast。Simon 仅取文章 Atom，既有 News 仍使用包含短帖的独立入口。
 
-2026-11-15，用户进一步询问JAMA Editor’s Choice并表达兴趣。本轮核验可读范围，不改变此前自动采集仅收明确封面文章的规则，也未将Editor’s Choice标作已接入来源。
+北京时间 15:14 开始的本地复测读取 10 个订阅源，解析 309 条，初筛 308 条，过滤 1 条带订阅限制标记的记录。每个源最早一条均早于 60 天窗口。按规范化 URL 去重后，书架保留 10 篇，来自 Jeff Geerling 3 篇、Interconnects 2 篇、Understanding AI 2 篇、Simon Willison 2 篇、Maggie Appleton 1 篇。前两轮 Node 直连 Maggie Appleton、Dwarkesh Podcast 超时，加入限定原地址的 curl 连接超时回退后，最后一轮 10 个均成功。
 
-- [JAMA主刊首页](https://jamanetwork.com/journals/jama)有明确的 `Editor's Choice` 标记及文章链接，足以证明编辑精选身份。它是独立于封面和当期目录的编辑推荐，不能混标为封面文章。
-- 本轮所见推荐链接显示短标题“Fluid Tau Biomarker to Identify Tauopathies”，指向[正式文章](https://jamanetwork.com/journals/jama/fullarticle/2856780)。论文正式标题为“Fluid eMTBR-tau243 as a Biomarker of Mixed 3-Repeat and 4-Repeat Tau Pathology”，在线日期2026-11-13，DOI `10.1001/jama.2026.24689`。已通过只读网页工具读取标题、日期、Key Points、Abstract及包含Introduction、Methods、Discussion的正文；不据这一个样本承诺所有精选全文免费可读。
-- 实际运行本项目 `createFetcher()`：首页和所选文章均返回HTTP 403；[官方RSS目录](https://jamanetwork.com/pages/rss/)HTTP 200，但目录未列出单独的Editor’s Choice订阅。读取网页工具的结果与自动采集器的可达性分别记录，当前不能标为稳定定时采集成功。
-- 若后续接入，应只接收官方Editor’s Choice标记明确指向的文章，归Medicine的“编辑精选”；保留精选证据URL、论文原始日期、首次观察与采集时间。首页没有给出入选时刻，不以观察时间推定入选/发表日期，也不将历史精选包装成新论文。
-- 本轮未登录、未读取凭据、未下载PDF、未规避403，未修改活动来源数量或发布线上更新。
+| 业务日（北京时间 08:00 截止） | 去重新文 | 有新文 | 无新文 | 最长连续空档 |
+| --- | ---: | ---: | ---: | ---: |
+| 11 月 14 日至 12 月 13 日 | 37 | 19/30 | 11 | 4 天 |
+| 10 月 15 日至 12 月 13 日 | 73 | 39/60 | 21 | 4 天 |
 
-## Nature严格规则
+北京时间 15:34 启动原文复测。10 个订阅源均成功，入选文章不变。6 篇从订阅中取得正文，Jeff Geerling 的 3 篇与 Maggie Appleton 的 1 篇从公开文章页取得正文。检查了各篇开头、末尾和 Chrome 排版，未逐字核实正文完整性。
 
-1. 官方页面必须存在本期封面说明、规范刊期URL和有效刊期日期，否则该来源报错，保留旧内容。
-2. 只接受封面正文中的Nature文章链接或 `doi.org/10.1038/…` 链接；图片署名、订阅链接、目录链接、无链接的DOI文字及标题中的“cover”不构成证明。
-3. 封面链接必须对应本期论文卡片，才能取得正式论文标题和原始日期。没有可确认关联时零条入选，不选择首篇补位。
-4. 输出保留封面证据URL和DOI。`publishedAt` / `issuePublishedAt` 是封面刊期；`articlePublishedAt` 是原始论文日期。原始日期仅日精度时00:00Z为标准化桶，不代表精确时刻。
-5. 不把封面选择当独立科学验证或确定临床结论。当前进入Medicine科研候选，遵守每日最多10条、医学科研最多3条的现有规则；不保证每篇必选。
+统计为本次订阅快照的发布时间回放，按前一天 08:00（含）至当天 08:00（不含）分组。部分网站可能延迟发布、删除旧文或截断 Feed。仅用于估计供稿频率，未验证每天的抓取情况、全文权限或通知送达。最近两段连续空档是 11 月 20–23 日与 12 月 4–7 日。
 
-已实际确认的示例：[Scale-rich network-based metamaterials](https://www.nature.com/articles/s41586-026-11191-2)，对应封面主题“Material gains”，刊期2026-11-12，论文在线日期2026-11-11。保留两种日期，不将晚发现包装为当天新论文。
+## 2026-12-13 专科检索抽样
 
-## 移除与交付边界
+核对 [Europe PMC 检索字段](https://blog.europepmc.org/2024/01/europe-pmc-2023-a-year-in-review.html)与[接口说明](https://europepmc.org/RestfulWebService)。通过公开 GET 查询 2026-11-14 至 2026-12-13 的英文记录，取回首批结果后在本地空状态运行解析、去重和排序。接口命中总数可能随索引更新变化。
 
-- arXiv q-bio.NC 已从活动配置移除，不再请求；生成日报、阅读列表及静态导出均排除该源。历史原始记录保留，避免破坏用户既有收藏。
-- 当前活动来源12个；其余四刊列在 `journalWatchlist`，不计作已接入来源，也不影响活动来源健康统计。
-- 自动化检查覆盖日期锚点、跨域排除、封面归属、无封面零条、格式失效、重放去重、退订源导出与公开跳转边界。
-- 本轮真实采集于北京时间10:27—10:28完成，新增5条（Kimi 1、DeepSeek 3、Nature封面1），均按原日期入档。12活动源中11正常，原有Hugging Face仍连接超时，整体为部分成功。语法检查、36项测试、静态构建及导出核对通过；导出112条历史入选内容、44个工具、24期日报，arXiv源不再进入阅读/健康导出。
-- 正式系统推送仍未实现。本次交付是内容来源与日报候选，线上更新、iPhone接收及长期稳定性须分别验证。
+| 查询 | 接口命中 | 取回 | 通过初筛 | 模拟入选 |
+| --- | ---: | ---: | ---: | ---: |
+| 消化内科 | 1,065 | 25 | 21 | 1 |
+| 心内科 | 486 | 25 | 21 | 1 |
+
+合并后 42 条候选。模拟入选[溃疡性结肠炎相关信号调控综述](https://europepmc.org/article/MED/43126227)和[心房颤动复发与成纤维细胞功能研究](https://europepmc.org/article/MED/43050014)。[儿科心衰药物研发综述](https://europepmc.org/article/MED/43051385)进入候选。此次核对查询返回和选稿行为，未核查全文、公开再发布许可或正式定时任务。样本通过比例不能用于估算全库召回率。
+
+## 停用与已知访问问题
+
+| 来源 | 2026-11-15 本机核验与处理 |
+| --- | --- |
+| Hugging Face | 博客和 RSS 连接超时，保留活动配置与失败状态。 |
+| Hacker News | 连接超时，暂未启用。 |
+| Reddit r/LocalLLaMA、r/MachineLearning | RSS 连接被重置，暂未启用。 |
+| JAMA、Science、The Lancet | 实际采集器收到 HTTP 403，已停用。JAMA Editor’s Choice 能在网页工具中读取样本，实际采集器仍收到 403。 |
+| NEJM | 本轮超时，早前收到 403，已停用。 |
+| arXiv q-bio.NC | 已停止订阅，从新日报、阅读列表与静态导出排除。 |
+
+停用期刊不参与采集健康度统计，也不以 RSS 目录、编辑精选或首篇文章替代官方封面证据。
+
+## 封面与摘要的核验样本
+
+2026-11-15 使用项目采集器核对本期封面说明、明确论文链接和刊期条目。月刊保留月份与论文在线日期。
+
+| 来源 | 核验样本 |
+| --- | --- |
+| Nature | 主刊封面明确关联论文。此次提取的是封面介绍。 [刊期](https://www.nature.com/nature/volumes/659/issues/8140) |
+| Nature Neuroscience | 2026 年 11 月刊，封面说明关联 DOI `10.1038/s41593-026-02429-3`，取得公开 Abstract。 [刊期](https://www.nature.com/neuro/volumes/29/issues/11) · [论文](https://www.nature.com/articles/s41593-026-02429-3) |
+| Nature Machine Intelligence | 2026 年 10 月刊，封面说明关联 DOI `10.1038/s42256-026-01308-7`，取得公开 Abstract。 [刊期](https://www.nature.com/natmachintell/volumes/8/issues/10) · [论文](https://www.nature.com/articles/s42256-026-01308-7) |
+
+同日两轮扩展采集共新增 92 条新闻／期刊记录，最后一轮 20／21 源正常，Hugging Face 超时。Trending 核对了 7 个候选，第二次抓取列表超时，复用当日先前取得的公开列表。TLDR 摘录刷新后核对了 10 条，均保留完整的发布方短摘录。后续运行可能有不同结果。
+
+栏目选择与日期语义见[后端与内容规则](BACKEND.md)，重要新闻缺失案例见[漏报复盘](NEWS-COVERAGE.md)。

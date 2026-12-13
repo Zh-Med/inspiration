@@ -59,7 +59,10 @@ test('daily retries preserve ordering, fill failures, refresh at Beijing 08:00, 
   state=await readState(dir);assert.equal(Object.keys(state.tldrIssues).length,2);assert.equal(Object.keys(state.events).length,0);assert.equal(Object.keys(state.digests).length,0);
   const view=contentView(state);assert.equal(view.stories.length,0);
   assert.deepEqual(view.tldrIssues[nextDate].items.map(item=>item.title),['Story 11','Story 12','Story 13']);
-  await buildPages({dir,out:join(dir,'dist')});
+  const report=await buildPages({dir,out:join(dir,'dist')});
+  assert.equal(report.tldrDate,nextDate);
+  assert.equal(report.tldrStatus,state.tldrIssues[nextDate].status);
+  assert.equal(report.tldrItems,3);
   const item=state.tldrIssues['2026-11-16'].items[0];
   assert.equal(JSON.parse(await readFile(join(dir,'dist/data/items/'+item.id+'.json'))).summary,item.summary);
   assert.equal(JSON.parse(await readFile(join(dir,'dist/data/content.json'))).tldrIssues[nextDate].items.length,3);

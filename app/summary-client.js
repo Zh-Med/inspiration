@@ -72,6 +72,6 @@ window.SummaryClient=(()=>{
    return changed?{...data,stories}:data;
   }catch{return data}
  }
- async function status(){try{const h=await get('/health');if(!h.enabled)return '独立服务已连接，新闻摘要尚未启用';return h.lastRun?.status==='provider-failed'?'生成暂时中断，仍可阅读已有摘要':'中文摘要服务已连接'}catch{return '暂时无法连接摘要服务，仍可阅读来源摘录'}}
+ async function status(){try{const h=await get('/health');if(!h.enabled)return 'Summary service connected but not enabled';return h.lastRun?.status==='provider-failed'?'Generation paused. Saved summaries remain available.':'Summary service connected'}catch{return 'Summary service unavailable. Source excerpts remain available.'}}
  return {enrich,status,matches,cached,lookup,clear};
 })();

@@ -1,5 +1,9 @@
-// Public, read-only sources. Only short publisher excerpts are retained.
-export const retiredSourceIds = ['arxiv-neuro'];
+// Public, read-only sources. Research paper recommendations require an original abstract.
+export const retiredSourceIds = [
+  'arxiv-neuro',
+  'blog-curate-and-harness','blog-eric-burdullis','blog-ai-diot-diaries',
+  'blog-unexpected-insights','blog-brian-tries-ai',
+];
 export const feeds = [
   {id:'openai',name:'OpenAI News',url:'https://openai.com/news/rss.xml',evidence:'official-claim'},
   {id:'google-ai',name:'Google AI',url:'https://blog.google/technology/ai/rss/',evidence:'official-claim'},
@@ -14,7 +18,7 @@ export const feeds = [
   {id:'huggingface',name:'Hugging Face Blog',url:'https://huggingface.co/blog/feed.xml',evidence:'publisher-claim'},
   {id:'microsoft-research',name:'Microsoft Research',url:'https://www.microsoft.com/en-us/research/feed/',evidence:'official-claim'},
   {id:'pytorch',name:'PyTorch Blog',url:'https://pytorch.org/feed/',evidence:'official-claim'},
-  {id:'nature-cover',name:'Nature Cover',url:'https://www.nature.com/nature/current-issue',format:'nature-cover',evidence:'publisher-curated',collection:'medicine',publicNatureRedirects:true},
+  {id:'nature-cover',name:'Nature Cover',url:'https://www.nature.com/nature/current-issue',format:'nature-cover',evidence:'publisher-curated',collection:'medicine',publicNatureRedirects:true,requireAbstract:true},
   {id:'nature-neuroscience-cover',name:'Nature Neuroscience Cover',url:'https://www.nature.com/neuro/current-issue',format:'nature-cover',evidence:'publisher-curated',collection:'medicine',publicNatureRedirects:true,requireAbstract:true},
   {id:'nature-machine-intelligence-cover',name:'Nature Machine Intelligence Cover',url:'https://www.nature.com/natmachintell/current-issue',format:'nature-cover',evidence:'publisher-curated',collection:'medicine',publicNatureRedirects:true,requireAbstract:true},
   {id:'the-decoder',name:'The Decoder',url:'https://the-decoder.com/feed/',evidence:'media-report'},
@@ -49,3 +53,22 @@ export const limits={feedItems:60,discoveryPerQuery:10,enrichRepos:6,requestByte
 
 // Separate daily shelf; never participates in News ranking or model summaries.
 export const tldrSource={id:'tldr',name:'TLDR',url:'https://tldr.tech/'};
+
+// Standalone author feeds. Simon's News feed also includes short links and notes.
+export const bloggerSources=[
+  ['one-useful-thing','Ethan Mollick · One Useful Thing','https://www.oneusefulthing.org/feed'],
+  ['max-woolf','Max Woolf','https://minimaxir.com/index.xml'],
+  ['maggie-appleton','Maggie Appleton','https://maggieappleton.com/rss.xml'],
+  ['normal-tech','AI as Normal Technology','https://www.normaltech.ai/feed'],
+  ['simon-entries','Simon Willison','https://simonwillison.net/atom/entries/'],
+  ['interconnects','Nathan Lambert · Interconnects','https://www.interconnects.ai/feed'],
+  ['chips-and-cheese','Chips and Cheese','https://chipsandcheese.com/feed'],
+  ['understanding-ai','Understanding AI','https://www.understandingai.org/feed'],
+  ['jeff-geerling','Jeff Geerling','https://www.jeffgeerling.com/blog.xml'],
+  ['dwarkesh','Dwarkesh Patel','https://www.dwarkesh.com/feed'],
+  ['lucas-gerads','Lucas Gerads','https://lucasgerads.com/atom.xml'],
+  ['thomas-marquart','Thomas Marquart · tmy.se','https://tmy.se/atom'],
+  ['filwd','Enrico Bertini · FILWD','https://filwd.substack.com/feed'],
+  ['sushmey','Sushmey','https://sushmey.substack.com/feed'],
+  ['working-copy','Nick Hagar · Working Copy','https://attentionmarkets.substack.com/feed'],
+].map(([id,name,url])=>({id:'blog-'+id,name,url,evidence:'author-commentary'}));

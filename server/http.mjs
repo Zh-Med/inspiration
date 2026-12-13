@@ -1,12 +1,12 @@
 import {limits} from './config.mjs';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 export function createFetcher({fetchImpl=fetch,sleep=wait}={}){
- return async function request(url,{etag,lastModified,maxBytes=limits.requestBytes,publicNatureRedirects=false}={}){
+ return async function request(url,{etag,lastModified,maxBytes=limits.requestBytes,timeoutMs=limits.timeoutMs,publicNatureRedirects=false}={}){
   const original=new URL(url);if(original.protocol!=='https:')throw Error('HTTPS source required');
   for(let attempt=0;attempt<3;attempt++){
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),limits.timeoutMs);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
    try{
-    const headers={'User-Agent':'Inspiration/0.3 (personal read-only research radar)','Accept':original.hostname==='api.github.com'?'application/vnd.github+json':'application/atom+xml, application/rss+xml, application/xml, text/xml, text/html'};
+    const headers={'User-Agent':'Inspiration/0.3 (personal read-only research radar)','Accept':original.hostname==='www.ebi.ac.uk'?'application/json':original.hostname==='api.github.com'?'application/vnd.github+json':'application/atom+xml, application/rss+xml, application/xml, text/xml, text/html'};
     if(etag)headers['If-None-Match']=etag;if(lastModified)headers['If-Modified-Since']=lastModified;
     if(original.hostname==='api.github.com'){headers['X-GitHub-Api-Version']='2022-11-28';if(process.env.GITHUB_TOKEN)headers.Authorization=`Bearer ${process.env.GITHUB_TOKEN}`}
     // Nature uses a public, cookieless redirect handshake even for issue metadata.

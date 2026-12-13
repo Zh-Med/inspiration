@@ -58,7 +58,7 @@ test('all four unconfirmed journals stay outside the active collector; retired a
  assert.equal(journalWatchlist.length,4);assert.ok(journalWatchlist.every(j=>!feeds.some(f=>f.id===j.id)));
  const temp=await mkdtemp(join(tmpdir(),'inspiration-retired-'));
  try{
-  const state=emptyState(),rows=await parseFeed(issue(),nature.format,nature.url),cover=normalizeArticle(rows[0],nature,now);
+  const state=emptyState(),rows=await parseFeed(issue(),nature.format,nature.url),cover=normalizeArticle({...rows[0],excerpt:'Complete abstract from the journal.',excerptKind:'abstract',abstractComplete:true},nature,now);
   const old=normalizeArticle({title:'Archived preprint',url:'https://arxiv.org/abs/example',publishedAt:'2026-11-12',excerpt:'Previously collected abstract.'},{id:'arxiv-neuro',name:'arXiv',evidence:'preprint',collection:'medicine'},now);
   mergeArticle(state,old);mergeArticle(state,cover);state.updatedAt=now;
   const digest=buildDigest(state,'2026-11-13',now,[]);assert.equal(digest.items.length,0); // Medicine has its own capped weekly edition.
@@ -75,7 +75,7 @@ test('new sources collect, enrich Kimi, persist cover evidence, and replay witho
  const temp=await mkdtemp(join(tmpdir(),'inspiration-new-sources-'));
  try{
   const calls=[];
-  const request=async(url,options)=>{calls.push({url,options});return {body:url===kimi.url?card():url===deepseek.url?changelog:url===nature.url?issue():'<meta name="description" content="An official description of this Kimi model.">'}};
+  const request=async(url,options)=>{calls.push({url,options});return {body:url===kimi.url?card():url===deepseek.url?changelog:url===nature.url?issue():url.startsWith('https://www.nature.com/articles/')?'<meta name="citation_online_date" content="2026/11/09"><div id="Abs1-content"><p>The complete main journal abstract.</p></div>':'<meta name="description" content="An official description of this Kimi model.">'}};
   const args={dir:temp,request,now,feedConfig:[kimi,deepseek,nature],searchConfig:[],enrich:false};
   const first=await collect(args);assert.equal(first.newEvents,5);assert.equal(first.failures.length,0);
   assert.equal(calls.find(c=>c.url===nature.url).options.publicNatureRedirects,true);
@@ -152,4 +152,26 @@ test('user source list deduplicates official feeds, separates media and commenta
  for(const id of ['the-decoder','ars-ai','mit-technology-review','techcrunch-ai'])assert.equal(feeds.find(f=>f.id===id).evidence,'media-report');
  assert.equal(feeds.find(f=>f.id==='simon-willison').evidence,'author-commentary');
  assert.equal(pendingSources.length,3);assert.ok(pendingSources.every(p=>!feeds.some(f=>f.id===p.id)));
+});
+
+test('research cards require an intact original abstract, even when an old pick is cached',async()=>{
+ const raw=(await parseFeed(issue(),nature.format,nature.url))[0];
+ const state=emptyState(), event=normalizeArticle(raw,nature,now);
+ mergeArticle(state,event);
+ const view=()=>contentView(state,now);
+ assert.equal(view().recommendations.medicine.length,0);
+ state.editorial={seen:{},editions:{'2026-11-15':{date:'2026-11-15',medicine:[{id:event.id}],tools:[]}}};
+ assert.equal(view().stories.length,0);
+ const start='<meta name="citation_online_date" content="2026/11/09"><div id="Abs1-content">';
+ const long='Results containing β and P &lt; 0.05. '.repeat(85);
+ const source=start+'<p>Test <i>gene</i>s.</p><p>'+long+'Final sentence.</p></div><p>Body outside the abstract.</p>';
+ const abstract=(await parseFeed(source,'nature-abstract',raw.url))[0];
+ mergeArticle(state,normalizeArticle({...raw,...abstract},nature,now));
+ const paper=view().stories[0];
+ assert.equal(paper.originalAbstract,'Test genes.\n'+long.replaceAll('&lt;','<')+'Final sentence.');
+ assert.equal(paper.access,'abstract-only');
+ assert.ok(paper.originalAbstract.length>1800);
+ for(const html of [start+'Incomplete',start+'Missing ending…</div>',start+'</div>', '<meta name="citation_doi" content="10.1038/wrong">'+source]){
+  await assert.rejects(parseFeed(html,'nature-abstract',raw.url));
+ }
 });
