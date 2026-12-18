@@ -1,0 +1,32 @@
+name: Bloggers summaries
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Check only, one short trial, or process one article
+        type: choice
+        options: [check, once, auto]
+        default: check
+        required: true
+  # Optional later, only after the trial. Times are UTC.
+  # schedule:
+  #   - cron: '35 0,4,8,12 * * *'
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: inspiration-bloggers
+  cancel-in-progress: false
+jobs:
+  bloggers:
+    if: github.ref == 'refs/heads/main' && github.repository_id == '1457413046'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run Bloggers in memory
+        env:
+          BLOG_MODE: ${{ github.event_name == 'schedule' && 'auto' || inputs.mode }}
+        run: python3 -B scripts/blogger_job.py "$BLOG_MODE"
