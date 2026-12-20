@@ -16,7 +16,8 @@ ENDPOINT = '/v1/bloggers/'
 MODEL = 'V4.1-Flash-1214'
 BLOG_ID = re.compile(r'blog-[0-9a-f]{24}')
 REJECTIONS = {'invalid-output', 'output-incomplete', 'output-json', 'output-length', 'output-text',
-              'output-coverage', 'output-refs', 'output-number', 'output-echo'}
+              'output-coverage', 'output-refs', 'output-number', 'output-echo',
+              'output-words', 'output-chars', 'output-both'}
 LOCAL_ERRORS = REJECTIONS | {'step-unavailable', 'invalid-step', 'invalid-notes', 'incomplete', 'too_long'}
 WORKER_ERRORS = LOCAL_ERRORS | {'auth-failed', 'balance', 'rate-limit', 'provider-error', 'provider-response',
                                'storage-failed', 'not-reserved', 'locked', 'secret-unavailable', 'window-closed'}
@@ -24,6 +25,15 @@ WORKER_ERRORS = LOCAL_ERRORS | {'auth-failed', 'balance', 'rate-limit', 'provide
 
 class Stopped(Exception):
     """Fixed reason only. Never log requests, remote errors, or tokens."""
+
+    def __init__(self, reason, payload=None):
+        super().__init__(reason)
+        self.counts = {}
+        if reason in ('output-words', 'output-chars', 'output-both') and payload:
+            for field in ('words', 'chars'):
+                value = payload.get(field)
+                if type(value) is int and 0 < value <= 65536:
+                    self.counts[field] = value
 
 
 def https(host, path, *, data=None, auth=None, limit=65536):
@@ -41,9 +51,10 @@ def https(host, path, *, data=None, auth=None, limit=65536):
             # Never propagate a remote message, model output, or authentication response.
             if host == HOST and path.startswith(ENDPOINT) and response.status in (400, 409, 502, 503):
                 try:
-                    code = json.loads(response.read(1024))['error']
+                    payload = json.loads(response.read(1024))
+                    code = payload['error']
                     if code in WORKER_ERRORS:
-                        raise Stopped(code)
+                        raise Stopped(code, payload)
                 except (KeyError, ValueError, TypeError):
                     pass
             raise Stopped('http-' + str(response.status))
@@ -86,22 +97,22 @@ def selected(row):
     return {k: row[k] for k in ('id', 'url', 'title', 'source', 'publishedAt')}
 
 
-def metadata(article, mode, count, retry=False):
+def metadata(article, mode, count, recovery=None):
     base = dict(articleId=article['articleId'], bodyHash=article['bodyHash'], scope='full',
                 version=summarize.version_id(article, MODEL), originalUrl=article['originalUrl'],
                 rules=summarize.RULES, count=count, mode=mode)
-    if retry:
-        base['retry'] = True
+    if recovery in ('retry', 'compact'):
+        base[recovery] = True
     return base
 
 
-def process(article, mode, post=send, *, retry=False, diagnostic=None):
+def process(article, mode, post=send, *, recovery=None, diagnostic=None):
     if article['scope'] != 'full' or article['status'] != 'ready':
         return 'no_full_text'
     groups = summarize.groups(article['body'], summarize.MAX_CHARS)
     if mode == 'once' and len(groups) != 1:
         return 'needs_multiple_calls'
-    base = metadata(article, mode, len(groups), retry)
+    base = metadata(article, mode, len(groups), recovery)
     ticket = None
     index = 0
     failure = None
@@ -155,7 +166,7 @@ def plan(article):
 
 
 def capacity(health):
-    if (health.get('codeVersion') not in (8, 9) or health.get('generation', {}).get('mode') != 'auto'
+    if (health.get('codeVersion') not in (8, 9, 10) or health.get('generation', {}).get('mode') != 'auto'
             or health.get('enabled') is not True or health.get('priceReviewRequired') is not False):
         return 0
     budget = health.get('budget', {})
@@ -165,10 +176,10 @@ def capacity(health):
     return max(0, min(10, budget['dailyLimit'] - budget['daily'], budget['monthlyLimit'] - budget['monthly']))
 
 
-def handle_article(article, mode, count, calls, remaining, post, check, retry, detail, report):
-    """Consult v9 step history before reserving anything. Never retry a new version."""
-    if mode in ('auto', 'diagnose') and check.get('codeVersion') == 9:
-        info = post('plan', metadata(article, mode, count, retry))
+def handle_article(article, mode, count, calls, remaining, post, check, recovery, detail, report):
+    """Consult step history before reserving anything. Never retry a new version."""
+    if mode in ('auto', 'diagnose') and check.get('codeVersion') in (9, 10):
+        info = post('plan', metadata(article, mode, count, recovery))
         status, needed = info.get('status'), info.get('calls')
         if type(needed) is not int or not 0 <= needed <= calls:
             raise Stopped('invalid-plan')
@@ -179,10 +190,12 @@ def handle_article(article, mode, count, calls, remaining, post, check, retry, d
                 raise Stopped('invalid-plan')
             detail.update(error=code, index=index, manualRetryCalls=extra,
                           stage='notes' if count > 1 and index <= count else 'final')
+            if info.get('manualCompactCalls') == 1:
+                detail['manualCompactCalls'] = 1
             return status, 0
         if status == 'no-rejection':
             return status, 0
-        if status != 'ready':
+        if status != 'ready' or (recovery == 'compact' and needed != 1):
             raise Stopped('invalid-plan')
         calls = needed
     if mode == 'diagnose':
@@ -190,9 +203,10 @@ def handle_article(article, mode, count, calls, remaining, post, check, retry, d
     if mode == 'auto' and calls > remaining:
         return 'deferred_budget', calls
     try:
-        return process(article, mode, post, retry=retry, diagnostic=detail), calls
+        return process(article, mode, post, recovery=recovery, diagnostic=detail), calls
     except Stopped as exc:
         code = str(exc)
+        detail.update(exc.counts)
         if mode != 'auto' or code not in LOCAL_ERRORS:
             if report:
                 report(dict(id=article['articleId'], status='stopped', error=code, **detail))
@@ -202,11 +216,14 @@ def handle_article(article, mode, count, calls, remaining, post, check, retry, d
 
 
 def run(mode, *, feed=shelf, post=send, get=fetch_article.get_page, public=https,
-        remaining=None, report=None, retry_id=None):
+        remaining=None, report=None, retry_id=None, compact=False):
     if mode not in ('audit', 'diagnose', 'check', 'once', 'auto'):
         raise Stopped('invalid-mode')
+    if compact and not retry_id:
+        raise Stopped('compact-target-required')
     if retry_id is not None and (mode != 'auto' or not BLOG_ID.fullmatch(retry_id)):
         raise Stopped('invalid-retry-target')
+    recovery = 'compact' if compact else 'retry' if retry_id else None
     check = {}
     # Audit is read-only. All other paths must authenticate before fetching articles.
     if mode != 'audit':
@@ -215,9 +232,11 @@ def run(mode, *, feed=shelf, post=send, get=fetch_article.get_page, public=https
             raise Stopped('mode-mismatch')
         if mode not in ('check', 'diagnose') and not check.get('enabled'):
             raise Stopped('generation-paused')
-        if mode == 'diagnose' and check.get('codeVersion') != 9:
+        if mode == 'diagnose' and check.get('codeVersion') not in (9, 10):
             raise Stopped('diagnosis-requires-v9')
-        if retry_id and check.get('codeVersion') != 9:
+        if compact and check.get('codeVersion') != 10:
+            raise Stopped('compact-requires-v10')
+        if retry_id and check.get('codeVersion') not in (9, 10):
             raise Stopped('retry-requires-v9')
     if mode == 'auto' and remaining is None:
         remaining = capacity(public(HOST, '/health'))
@@ -254,7 +273,7 @@ def run(mode, *, feed=shelf, post=send, get=fetch_article.get_page, public=https
                     status = 'ready_to_summarize'
                 else:
                     status, calls = handle_article(article, mode, count, calls, remaining, post, check,
-                                                   bool(retry_id), detail, report)
+                                                   recovery, detail, report)
                     if mode == 'auto' and status in ('published', 'article_failed', 'rejected'):
                         # A rejection found before generation has zero planned calls.
                         # After a live failure, conservatively budget the entire plan.
@@ -276,7 +295,7 @@ def run(mode, *, feed=shelf, post=send, get=fetch_article.get_page, public=https
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=['audit', 'diagnose', 'check', 'once', 'auto', 'retry'])
+    parser.add_argument('mode', choices=['audit', 'diagnose', 'check', 'once', 'auto', 'retry', 'compact'])
     args = parser.parse_args()
     if args.mode != 'audit' and (os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('GITHUB_REF') != 'refs/heads/main'):
         print('Hosted main workflow required')
@@ -284,7 +303,8 @@ def main():
     try:
         remaining = None
         retry_id = None
-        if args.mode == 'retry':
+        compact = args.mode == 'compact'
+        if args.mode in ('retry', 'compact'):
             retry_id = os.environ.get('BLOG_RETRY_ID', '').strip()
             if os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or not BLOG_ID.fullmatch(retry_id):
                 raise Stopped('manual-article-id-required')
@@ -295,7 +315,7 @@ def main():
             if not remaining:
                 print('Generation paused. Check Worker mode, lock, pricing and budget.')
                 return 0 if os.environ.get('GITHUB_EVENT_NAME') == 'schedule' else 1
-        stats = run(args.mode, remaining=remaining, retry_id=retry_id,
+        stats = run(args.mode, remaining=remaining, retry_id=retry_id, compact=compact,
                     report=lambda entry: print(json.dumps(entry), flush=True))
         print(json.dumps(stats))
         if retry_id and not (stats.get('published') or stats.get('cached')):

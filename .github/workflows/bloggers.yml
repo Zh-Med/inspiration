@@ -3,13 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Read-only (check, audit, diagnose) or paid (once, auto, targeted retry)
+        description: Read-only (check, audit, diagnose) or paid (once, auto, retry, compact)
         type: choice
-        options: [check, audit, diagnose, once, auto, retry]
+        options: [check, audit, diagnose, once, auto, retry, compact]
         default: check
         required: true
       article_id:
-        description: Only for retry. Paste the rejected blog ID from the auto log (paid, one retry per failed step)
+        description: For retry or compact only. Compact permits one paid final rewrite after a length-rejected retry.
         type: string
         required: false
   # 08:45 and 16:45 Beijing. Only a public health GET until the owner enables auto-blog.
