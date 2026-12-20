@@ -1,5 +1,34 @@
 // Both endpoints expose public, precomputed results. No clicks start a model job.
-window.SummaryClient=(()=>{
+ function articleUrl(value){
+  try{
+   const u=new URL(value);
+   if(u.protocol!=='https:'||u.username||u.password)return null;
+   u.pathname=u.pathname.replace(/\/$/,'');
+   return u.href;
+  }catch{return null}
+ }
+ function blogMatches(item,r){
+  if(!item||item.collection!=='bloggers'||!r||r.id!==item.id)return false;
+  const age=Date.now()-Date.parse(r.generatedAt);
+  const {paragraphs,chunks}=r.coverage||{};
+  const url=articleUrl(item.url);
+  return r.schemaVersion===1&&r.collection==='bloggers'&&r.articleId===item.id&&
+   /^blog-[a-f0-9]{24}$/.test(item.id)&&!!url&&articleUrl(r.originalUrl)===url&&
+   r.scope==='full'&&r.rulesVersion==='en-blog-v2'&&r.model==='V4.1-Flash-1214'&&
+   Number.isInteger(paragraphs)&&paragraphs>0&&paragraphs<=1024&&
+   Number.isInteger(chunks)&&chunks>=1&&chunks<=32&&
+   Array.isArray(r.refs)&&r.refs.length>0&&r.refs.length<=paragraphs&&
+   r.refs.every(ref=>typeof ref==='string'&&/^p[1-9]\d*$/.test(ref)&&Number(ref.slice(1))<=paragraphs)&&
+   /^[a-f0-9]{64}$/.test(r.bodyHash)&&/^[a-f0-9]{64}$/.test(r.version)&&
+   (!item.bodyHash||item.bodyHash===r.bodyHash)&&
+   age>=-300000&&age<30*86400000&&
+   ![item.publishedAt,item.sourceUpdatedAt].some(d=>Date.parse(d)>Date.parse(r.generatedAt))&&
+   typeof r.summary==='string'&&r.summary.length<=1600&&/[a-z]{2}/i.test(r.summary)&&
+   !/<[^>]+>|https?:\/\/|\ufffd/i.test(r.summary);
+ }
+// The static builder and PWA apply the same acceptance rules.
+if(typeof module!=='undefined'&&module.exports)module.exports={blogMatches};
+else window.SummaryClient=(()=>{
  const origin='https://inspiration.landooomed.workers.dev';
  const cacheKey='inspiration:article-readings-v2';
  const bases=new Set(['source-excerpt','article-passages','readme-excerpt','paper-abstract']);
@@ -27,27 +56,6 @@ window.SummaryClient=(()=>{
   if(!pending)pending=get('/summaries').then(data=>{records=unpack(data);loadedAt=Date.now();return records}).finally(()=>{pending=null});
   return pending;
  }
- function articleUrl(value){
-  try{
-   const u=new URL(value);
-   if(u.protocol!=='https:'||u.username||u.password)return null;
-   u.pathname=u.pathname.replace(/\/$/,'');
-   return u.href;
-  }catch{return null}
- }
- function blogMatches(item,r){
-  const age=Date.now()-Date.parse(r.generatedAt);
-  const url=articleUrl(item.url);
-  return r.schemaVersion===1&&r.collection==='bloggers'&&r.articleId===item.id&&
-   /^blog-[a-f0-9]{24}$/.test(item.id)&&!!url&&articleUrl(r.originalUrl)===url&&
-   r.scope==='full'&&r.rulesVersion==='en-blog-v2'&&typeof r.model==='string'&&!!r.model&&
-   /^[a-f0-9]{64}$/.test(r.bodyHash)&&/^[a-f0-9]{64}$/.test(r.version)&&
-   (!item.bodyHash||item.bodyHash===r.bodyHash)&&
-   age>=-300000&&age<30*86400000&&
-   ![item.publishedAt,item.sourceUpdatedAt].some(d=>Date.parse(d)>Date.parse(r.generatedAt))&&
-   typeof r.summary==='string'&&r.summary.length<=1600&&/[a-z]{2}/i.test(r.summary)&&
-   !/<[^>]+>|https?:\/\/|\ufffd/i.test(r.summary);
- }
  function matches(item,r){
   if(item?.collection==='bloggers')return !!r&&r.id===item.id&&blogMatches(item,r);
   if(!item||!r||r.id!==item.id||r.verification!=='model-generated-not-independent-evidence')return false;
@@ -70,7 +78,7 @@ window.SummaryClient=(()=>{
   cache=[record,...cache.filter(r=>r.id!==record.id)].slice(0,30);
   try{localStorage.setItem(cacheKey,JSON.stringify(cache))}catch{}
  }
- function cached(item){return best(item,cache)}
+ function cached(item){return best(item,item?.collection==='bloggers'?[item.fullSummary,...cache]:cache)}
  // The v8 list contains legacy notes only. A blog record is available by ID.
  async function lookupBlog(item){
   if(!/^blog-[a-f0-9]{24}$/.test(item.id))throw Error('Invalid blog ID');

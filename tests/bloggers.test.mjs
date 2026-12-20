@@ -203,31 +203,13 @@ test('feed-only teasers use a scoped article body and skip navigation, comments 
  assert.deepEqual(item.originalBlocks,[{kind:'paragraph',parts:['All the words.']}]);
 });
 
-test('a separate short description survives public builds, never a body, title echo, link or long excerpt',async()=>{
- const blurb='Here is a separate public description of the work.';
- const row=async(description,body)=>{
-  const [record]=await parseFeed(rss(post(1).replace('Original 1',description).replace('</item>',body?'<encoded>'+body+'</encoded></item>':'</item>')),'bloggers');
-  return bloggerPost(record,feed,now);
- };
- assert.equal((await row(blurb,'Private post')).feedDescription,blurb);
- assert.equal((await row(blurb,'')).feedDescription,undefined);
- assert.equal((await row(blurb,blurb+' More text')).feedDescription,undefined);
- for(const desc of ['Post 1',blurb.repeat(5),blurb+' https://example.org',blurb+' Subscribe now'])
-  assert.equal((await row(desc,'Private post')).feedDescription,undefined);
-});
-
-test('public metadata alone renders an English brief and one source link before the Worker responds',async()=>{
- const post={id:'blog-9e0728d502ea8e6f837a0ea4',collection:'bloggers',source:'Jeff Geerling',
+test('only a full-text summary may appear under Summary, even with old descriptions cached',async()=>{
+ const item={id:'blog-9e0728d502ea8e6f837a0ea4',collection:'bloggers',source:'Jeff Geerling',
   title:'The Xserve RAID Battery Module has an iBook G3 battery inside',
-  url:'https://www.jeffgeerling.com/blog/2026/xserve-raid-battery-module-ibook-battery',publishedAt:'2026-12-14T22:47:00.000Z'};
- const {emptyState}=await import('../server/store.mjs');
- const view=p=>contentView({...emptyState(),bloggers:{items:[p]}}).bloggers.items[0];
- const item=view(post);
- assert.ok(item.blogBrief.text.includes('12-inch'));
- assert.equal(view({...post,title:'Updated'}).blogBrief,undefined);
- assert.equal(view({...post,sourceUpdatedAt:'2027-01-01'}).blogBrief,undefined);
+  url:'https://www.jeffgeerling.com/blog/2026/xserve-raid-battery-module-ibook-battery',publishedAt:'2026-12-14T22:47:00.000Z',
+  blogBrief:{text:'Old brief'},feedDescription:'Old blurb',summary:'Unverified'};
  const code=await readFile('app/app.js','utf8');
- const location={hash:'#story/'+post.id},window={SummaryClient:{cached:()=>undefined}};
+ const location={hash:'#story/'+item.id},window={SummaryClient:{cached:()=>undefined}};
  const ctx={URL,icon:()=>'',window,location,stories:[item],reading:[item.id],returnRoute:'bloggers',bookmark:()=>'',newsDateText:()=>''};
  const {detail,refreshBlogReading}=vm.runInNewContext(
   code.slice(code.indexOf('const esc='),code.indexOf('const storagePrefix='))+
@@ -235,18 +217,18 @@ test('public metadata alone renders an English brief and one source link before 
   code.slice(code.indexOf('function currentReadingItem'),code.indexOf('function isPaper'))+
   code.slice(code.indexOf('function detail('),code.indexOf('function applyContent('))+
   ';({detail,refreshBlogReading})',ctx);
- const html=detail(post.id,false);
- assert.equal(html.split(post.url).length,2);
- assert.match(html,/<h2>Summary<\/h2>/);assert.match(html,/12-inch/);
+ const html=detail(item.id,false);
+ assert.equal(html.split(item.url).length,2);
+ assert.doesNotMatch(html,/Old brief|Old blurb|Unverified|<h2>Summary/);
  const slot={isConnected:true,dataset:{blogSummary:item.id},querySelector:()=>null},container={querySelector:()=>slot};
- window.SummaryClient.lookup=async()=>({summary:'Fresh text & findings'});
+ window.SummaryClient.lookup=async()=>({scope:'full',summary:'Fresh text & findings'});
  await refreshBlogReading(container,item);
  assert.match(slot.innerHTML,/<h2>Summary<\/h2>.*Fresh text &amp; findings/);
  window.SummaryClient.lookup=async()=>{throw Error('offline')};
- await refreshBlogReading(container,item);assert.match(slot.innerHTML,/12-inch/);
- await refreshBlogReading(container,post);assert.match(slot.innerHTML,/Could not load/);
+ await refreshBlogReading(container,item);assert.doesNotMatch(slot.innerHTML,/Old brief|Old blurb|Unverified/);
+ await refreshBlogReading(container,item);assert.match(slot.innerHTML,/Could not load/);
  window.SummaryClient.lookup=async()=>undefined;
- await refreshBlogReading(container,post);assert.match(slot.innerHTML,/No English summary/);
+ await refreshBlogReading(container,item);assert.match(slot.innerHTML,/No full-text summary/);
  window.SummaryClient.lookup=async()=>{location.hash='#story/other';return {summary:'Late result'}};
  await refreshBlogReading(container,item);assert.doesNotMatch(slot.innerHTML,/Late result/);
 });

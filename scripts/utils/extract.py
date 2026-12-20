@@ -12,11 +12,26 @@ KINDS = {'li': 'bullet', 'pre': 'code', 'blockquote': 'quote',
          **{f'h{i}': 'heading' for i in range(1, 7)}}
 BLOCK = set(KINDS) | set('p div section ul ol tr figure figcaption table'.split())
 GATE = re.compile(r'paid subscribers only|this post is for (?:paying |paid )?subscribers|'
+                  r'keep reading with (?:a |the )?(?:\d+-day )?(?:free )?trial|'
                   r'(?:subscribe|sign in|log in|login) to (?:read|continue|unlock|view)|'
                   r'verify (?:that )?you are human|just a moment\.\.\.|access denied|'
                   r'too many requests|checking your browser|enable javascript and cookies', re.I)
-TEASER = re.compile(r'(?:\b(?:read more|continue reading|read (?:the )?full (?:article|post)|'
-                    r'view full post)\s*[→»…\.]*|\.{3}|…|\[\.\.\.\])\s*$', re.I)
+TEASER = re.compile(r'\b(?:read more|continue reading|read (?:the )?full (?:article|post)|'
+                    r'view full post)\s*[→»…\.]*\s*$', re.I)
+ELLIPSIS = re.compile(r'(?:\.{3}|…|\[\.\.\.\])\s*$')
+
+
+def truncated(rows):
+    # A quote can omit words inside a complete post. Never accept a continuation
+    # prompt, or an ellipsis without substantive article text after it.
+    later_text = False
+    for row in reversed(rows):
+        text = row['text']
+        if TEASER.search(text) or '\ufffd' in text or (ELLIPSIS.search(text) and not later_text):
+            return True
+        if row['kind'] in ('paragraph', 'quote', 'bullet') and len(text.split()) >= 8:
+            later_text = True
+    return False
 
 
 def published(value):
@@ -101,10 +116,12 @@ class Document(HTMLParser):
     def container(self, host):
         # Existing project adapters first, then explicit publishing conventions.
         selectors = {'www.jeffgeerling.com': ('section', 'body'),
-                     'minimaxir.com': ('div', 'post-content')}
+                     'minimaxir.com': ('div', 'post-content'),
+                     'simonwillison.net': ('div', 'entryPage')}
         tag, css = selectors.get(host, ('', ''))
         groups = [
             [n for n in self.root.iter(tag) if css in n.get('class', '').split()] if tag else [],
+            [n for n in self.root.iter('div') if {'body','markup'} <= set(n.get('class','').split())],
             [n for n in self.root.iter() if n.get('itemprop') == 'articleBody' or
              set(n.get('class', '').split()) & {'entry-content', 'post-content', 'body-markup', 'article-body'}],
             list(self.root.iter('article')),
@@ -140,7 +157,7 @@ def blocks(root, base):
     def visit(node, kind):
         tag = node.tag
         if (tag in SKIP or 'hidden' in node.attrib or node.get('aria-hidden') == 'true'
-                or set(node.get('class', '').split()) & {'comments', 'related-posts', 'share-buttons', 'anchor'}):
+                or set(node.get('class', '').split()) & {'comments', 'related-posts', 'share-buttons', 'anchor', 'entryFooter'}):
             return
         boundary = kind != 'code' and tag in BLOCK
         if boundary:

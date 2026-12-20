@@ -52,15 +52,15 @@ test('resume waits for gestures and transitions to finish, then applies without 
  h.c.routeTransition=null;h.flush();assert.equal(h.rendered(),1);assert.equal(h.c.pendingContent,null);
  const regular=shelfHarness();regular.send('refresh');assert.equal(regular.rendered(),0,'ordinary in-session updates retain the existing shelf');
 });
-test('a cached link-only blog gets its English brief without shifting the shelf or replacing a summary',()=>{
+test('a cached link-only blog gets a verified full-text summary without shifting the shelf or replacing a summary',()=>{
  const h=shelfHarness(),item={id:'blog-test',url:'https://example.org/post',title:'A post'};
  const slot={dataset:{blogSummary:item.id},querySelector:()=>null};
  h.c.location.hash='#story/'+item.id;
  h.c.$=s=>s==='.article'?{}:slot;
- h.c.currentReadingItem=()=>item;h.c.window={};
- h.c.blogSummary=p=>p.blogBrief.text;
- const refresh=()=>h.events['content-update']({refreshReason:'resume',detail:{updatedAt:'new',bloggers:{items:[{...item,blogBrief:{text:'Current brief'}}]}}});
- refresh();assert.equal(slot.innerHTML,'Current brief');assert.equal(h.rendered(),0);
+ h.c.currentReadingItem=()=>item;h.c.window={SummaryClient:{cached:p=>p.fullSummary}};
+ h.c.blogSummary=(p,r)=>r.summary;
+ const refresh=()=>h.events['content-update']({refreshReason:'resume',detail:{updatedAt:'new',bloggers:{items:[{...item,fullSummary:{summary:'Current summary'}}]}}});
+ refresh();assert.equal(slot.innerHTML,'Current summary');assert.equal(h.rendered(),0);
  slot.querySelector=()=>({});slot.innerHTML='Published summary';
  refresh();assert.equal(slot.innerHTML,'Published summary');
 });

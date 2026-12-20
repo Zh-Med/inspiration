@@ -88,7 +88,7 @@ def fetch_article(record, *, online=False, get=get_page):
                    author=record.get('author') or '', source=record.get('source') or '',
                    publishedAt=extract.published(record.get('publishedAt')), collectedAt=common.now(),
                    sourceType='link', body=[], bodyHash=None, status='link_only', scope='link',
-                   extractionVersion='blog-v1')
+                   extractionVersion='blog-v2')
     if record.get('restricted'):
         return dict(article, status='restricted')
     if record.get('collectedAt') and (record.get('bodyMarkup') or record.get('summaryMarkup')
@@ -156,7 +156,7 @@ def fetch_article(record, *, online=False, get=get_page):
         return dict(article, status='empty')
     if any(extract.GATE.search(r['text']) for r in rows):
         return dict(article, status='restricted')
-    if (any(extract.TEASER.search(r['text']) or '\ufffd' in r['text'] for r in rows)
+    if (extract.truncated(rows)
             or record.get('truncated') or record.get('fullText') is False
             or record.get('scope') in ('excerpt', 'abstract', 'link')):
         full = False

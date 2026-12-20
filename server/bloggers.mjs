@@ -36,13 +36,9 @@ async function retryConnection(url){
 export function bloggerPost(row,feed,now){
  const url=canonical(row.url),publishedAt=iso(row.publishedAt),title=plain(row.title,500);
  if(!url||new URL(url).origin!==new URL(feed.url).origin||!title||!publishedAt||publishedAt>now||row.restricted)return null;
- const description=plain(row.description,501),words=description.split(/\s+/);
- const hasDescription=row.bodyMarkup&&words.length>=6&&words.length<=25&&description.length<=240&&
-  /[a-z]{3}/i.test(description)&&!/(?:https?:|www\.|[<>]|\ufffd|read more|subscribe|\.\.\.|…)/i.test(description)&&
-  description.toLowerCase()!==title.toLowerCase()&&!plain(row.bodyMarkup,row.bodyMarkup.length).includes(description);
  return {id:'blog-'+hash(url),collection:'bloggers',category:'Bloggers',sourceId:feed.id,source:feed.name,
   title,english:title,url,publishedAt,sourceUpdatedAt:iso(row.updatedAt),collectedAt:now,firstSeenAt:now,
-  ...(hasDescription?{feedDescription:description}:{}),evidence:hasDescription?'source-excerpt':'title-only'};
+  evidence:'title-only'};
 }
 
 async function readOriginal(post,row,old,source,parse,run){
@@ -88,10 +84,10 @@ export function bloggerCoverage(posts,date,days=30){
  return {days,through:date,articles:counts.reduce((a,b)=>a+b,0),activeDays:days-emptyDates.length,emptyDates,longestGap};
 }
 
-// Keep the article itself private, including posts whose feed summary is the body.
+// Public Pages and its history branch carry links until republication is cleared.
 export function bloggerLinks(shelf){
  if(!shelf)return shelf;
- return {...shelf,items:shelf.items.map(({originalBlocks,textSource,...post})=>({...post,evidence:post.feedDescription?'source-excerpt':'title-only'}))};
+ return {...shelf,items:shelf.items.map(({originalBlocks,textSource,blogBrief,feedDescription,summary,fullSummary,...post})=>({...post,evidence:'title-only'}))};
 }
 
 export async function collectBloggers({state,run,now,config,source,parse,linksOnly=false}){
@@ -135,7 +131,7 @@ export async function collectBloggers({state,run,now,config,source,parse,linksOn
  const changed=items.length!==previous.items.length||items.some((p,i)=>{
   const old=previous.items[i];
   return p.id!==old?.id||p.title!==old.title||p.publishedAt!==old.publishedAt||
-   p.feedDescription!==old.feedDescription||p.textSource!==old.textSource||JSON.stringify(p.originalBlocks)!==JSON.stringify(old.originalBlocks);
+   p.textSource!==old.textSource||JSON.stringify(p.originalBlocks)!==JSON.stringify(old.originalBlocks);
  });
  state.bloggers={checkedAt:now,updatedAt:changed?now:previous.updatedAt||null,items};
  for(const feed of config){

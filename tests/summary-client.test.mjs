@@ -36,7 +36,7 @@ test('article lookup accepts analysis only for this revision and falls back to t
 const blog={collection:'bloggers',id:'blog-'+'3'.repeat(24),url:'https://author.example/p/story',publishedAt:'2026-01-01T00:00:00Z'};
 const full={schemaVersion:1,collection:'bloggers',id:blog.id,articleId:blog.id,originalUrl:blog.url+'/',
  model:'V4.1-Flash-1214',rulesVersion:'en-blog-v2',scope:'full',generatedAt:new Date().toISOString(),
- summary:'An English summary of the article.',bodyHash:'a'.repeat(64),version:'b'.repeat(64)};
+ coverage:{paragraphs:2,chunks:1},refs:['p1'],summary:'An English summary of the article.',bodyHash:'a'.repeat(64),version:'b'.repeat(64)};
 function blogClient(fetch,storage=new Map()){
  const window={InspirationRuntime:{llmServiceUrl:'https://inspiration.landooomed.workers.dev'}};
  const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
@@ -62,10 +62,38 @@ test('blog checks reject unrelated, stale and malformed records and distinguish 
  assert.equal(await client.lookup(blog),undefined);
  for(const change of [{collection:'news'},{id:'other'},{articleId:'other'},{scope:'excerpt'},
   {originalUrl:blog.url+'s'},{originalUrl:'https://other.example/p/story/'},{originalUrl:blog.url+'?x'},
-  {rulesVersion:'other'},{version:'bad'},{generatedAt:'2020-01-01'},{summary:' '},{summary:'<img onerror=attack>'}]){
+  {rulesVersion:'other'},{version:'bad'},{coverage:null},{refs:[]},{refs:['p3']},{model:'manual'},{generatedAt:'2020-01-01'},{summary:' '},{summary:'<img onerror=attack>'}]){
   assert.equal(client.matches(blog,{...full,...change}),false,JSON.stringify(change));
  }
  assert.equal(client.matches({...blog,bodyHash:'b'.repeat(64)},full),false);
  assert.equal(client.matches({...blog,sourceUpdatedAt:new Date(Date.now()+1000).toISOString()},full),false);
  assert.equal(client.matches(item,full),false);
+});
+
+test('static Blogger snapshots include only verified full records and work offline',async t=>{
+ const {mkdtemp,rm,readFile}=await import('node:fs/promises');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {buildPages}=await import('../scripts/build-pages.mjs');
+ const {emptyState,writeState}=await import('../server/store.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'blog-snapshot-')),out=join(dir,'site');
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const items=['3','4','5','6'].map(c=>({...blog,id:'blog-'+c.repeat(24),originalBlocks:['PRIVATE'],feedDescription:'UNVERIFIED',blogBrief:{text:'OLD'},fullSummary:full}));
+ await writeState({...emptyState(),updatedAt:new Date().toISOString(),bloggers:{items}},dir);
+ const report=await buildPages({dir,out,publicBuild:true,readSummary:async id=>{
+  if(id===items[1].id)return {...full,id,articleId:id,scope:'excerpt'};
+  if(id===items[2].id)throw Error('unavailable');
+  if(id===items[3].id)return undefined;
+  return {...full,privateNotes:'PRIVATE',coverage:{...full.coverage,body:'PRIVATE'}};
+ }});
+ assert.equal(report.bloggerFullSummaries,1);assert.equal(report.bloggerMissingSummaries,3);
+ assert.equal(report.bloggerLookupFailures,2);
+ const content=await readFile(join(out,'data/content.json'),'utf8');
+ assert.doesNotMatch(content,/PRIVATE|UNVERIFIED|OLD/);
+ const published=JSON.parse(content).bloggers.items;
+ assert.deepEqual(published[0].fullSummary,full);
+ assert.equal(published.slice(1).some(p=>p.fullSummary),false);
+ const client=blogClient(async()=>{throw Error('offline')});
+ assert.equal(client.cached(published[0]).summary,full.summary);
+ assert.equal(client.cached({...published[0],fullSummary:{...full,scope:'excerpt'}}),undefined);
 });

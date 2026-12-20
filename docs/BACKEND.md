@@ -45,11 +45,14 @@
 
 [Bloggers 采集器](../server/bloggers.mjs)按北京时间 08:00 划分业务日，读取本次截止时间之前的条目。同一业务日内，首次完整采集会检查一次。单独运行 `npm run collect -- --bloggers-only` 可主动复查，不改变完整采集标记。News、TLDR 单独采集不触发 Bloggers。每源最多读取 200 条、400 万字节，超时 30 秒，三个并发任务。Node 连接超时或被重置时，采集器会用 curl 再读一次。仅允许已配置的订阅地址和下述站点指定路径的入选文章页。curl 不跟随跳转，不重试 HTTP 拒绝。
 
-按去掉跟踪参数的同源 HTTPS 链接去重，跳过明显订阅限制标记，保留英文标题、日期和来源。仅对入选条目提取正文。优先读 RSS 的 content:encoded 或 Atom 的 content，Simon Willison 的长文订阅源使用 summary。Jeff Geerling、Maggie Appleton 和 Max Woolf 缺少正文时可读取限定路径的原站公开文章页，标题和更新时间未变化时复用已提取的页面正文。正文转换为纯文本块和链接，前端转义文字并校验 HTTPS 链接。单篇正文结构超过 35 万字符、只有导语或无法读取时提供原站入口。未核实每一篇订阅内容与网页是否完全一致。常规采集和构建不调用模型。个人在本机采集和构建时可保留正文。GitHub Actions 下命令行采集和构建均启用公开模式，博客可保留标题、来源、日期、原文入口和独立的出版方简介，公开历史分支及静态站点均不含博客正文。请勿直接上传本地数据或本机构建目录。通过 `bloggers.items` 和单篇接口提供内容，不进入 News 排序。首次可用条目不足 10 篇时只展示已采集的真实条目。打开详情后在本机记录已读，未读在前，组内均按发布时间倒序。
+按去掉跟踪参数的同源 HTTPS 链接去重，跳过明显订阅限制标记，保留英文标题、日期和来源。仅对入选条目提取正文。优先读 RSS 的 content:encoded 或 Atom 的 content，Simon Willison 的长文订阅源使用 summary。Jeff Geerling、Maggie Appleton 和 Max Woolf 缺少正文时可读取限定路径的原站公开文章页，标题和更新时间未变化时复用已提取的页面正文。正文转换为纯文本块和链接，前端转义文字并校验 HTTPS 链接。单篇正文结构超过 35 万字符、只有导语或无法读取时提供原站入口。未核实每一篇订阅内容与网页是否完全一致。常规采集和构建不调用模型。个人在本机采集和构建时可保留正文。GitHub Actions 下命令行采集和构建均启用公开模式，博客保留标题、来源、日期、原文入口等元数据，公开历史分支及静态站点均不含博客正文。请勿直接上传本地数据或本机构建目录。通过 `bloggers.items` 和单篇接口提供内容，不进入 News 排序。首次可用条目不足 10 篇时只展示已采集的真实条目。打开详情后在本机记录已读，未读在前，组内均按发布时间倒序。
 
-**Bloggers 英文摘要**　[详情与 Vision](../app/app.js) 先显示缓存或现有短读。[只读客户端](../app/summary-client.js) 按文章 ID 请求 Worker 的 `/summaries?id=blog-…`，核对 ID、原站地址、全文范围、生成时间和可用版本信息。无参数列表只含历史结果。Pages 不持有私有正文指纹，无法判断所有未标注日期的原文修订。打开文章不触发生成。独立的 [Bloggers 工作流](../.github/workflows/bloggers.yml) 目前只接受手动触发，每次最多发布一篇。
+**Bloggers 英文摘要**　[详情与 Vision](../app/app.js) 仅显示由全文生成的英文 Summary。点击标题下的来源可打开原站。没有全文摘要时显示状态。任何节选、标题、来源简介或旧版短读都不能填入 Summary。
 
-[本期英文短读](../server/blogger-briefs.mjs) 依据 2026-12-20 的公开节选或已发布摘要编写，按地址、稳定 ID、标题和可用修订时间匹配，不影响选稿。阅读界面在段末注明材料范围。新文若有独立于正文的出版方简介，可保留 6–25 词、最多 240 字符的纯文本。没有可用材料时显示状态及标题下的原站入口。`build-info.json` 中的 `bloggerBriefs`、`bloggerDescriptions`、`bloggerLinksOnly` 分别统计静态短读、仅有简介和仅有链接的篇数，不代表 Worker 命中数。
+1. [工作流](../.github/workflows/bloggers.yml) 在北京时间 08:45、16:45 检查 Worker。只有账户持有人在 Worker 启用 `SUMMARY_ENABLED=auto-blog`、此前已有成功试跑、价格与日月预算检查通过才可定时处理。手动选择 `audit` 可只读检查全文、已有版本和预计调用次数，不请求推理。选择 `auto` 会在条件满足时发送公开原文并付费。
+2. [任务脚本](../scripts/blogger_job.py) 按清单 ID 访问批准域名，调用[抓取脚本](../scripts/fetch_article.py)提取编号正文。遇到登录、验证、订阅限制或无法确认全文时跳过。只把 `ready` 和 `scope=full` 的结果交给[总结脚本](../scripts/summarize.py)。相同正文和规则命中缓存则跳过。短文一次，长文每组一次再综合一次，剩余额度不足则顺延。完整覆盖、引用范围和数字校验通过后才发布。分组确认不等于逐句事实核验。
+3. [公开构建](../scripts/build-pages.mjs) 用只读 GET 按 ID 取已发布摘要，向 `data/content.json` 和单篇 JSON 写入 `fullSummary` 白名单字段。[客户端](../app/summary-client.js) 优先读取已验证的静态快照和缓存，打开文章再按 ID 查询新结果。两处共用 ID、原站地址、模型规则、时间、全文范围、指纹格式、覆盖数与引用范围检查。正文指纹由 Python 在原文端计算，静态站无法自行检测无日期的原文修订。正文和中间稿不进入站点或日志。
+4. `build-info.json` 中 `bloggerFullSummaries` 和 `bloggerMissingSummaries` 分别统计已有和缺少全文摘要的篇数，`bloggerLookupFailures` 是查询失败或结果不合格的篇数。缺少摘要时公开构建会发出警告。构建和打开文章都不调用模型。
 
 栏目限额见 [配置](../server/config.mjs)、[推荐批次](../server/editorial.mjs)和 [TLDR 采集](../server/tldr.mjs)。官方事件的优先排序只用于内容展示。
 

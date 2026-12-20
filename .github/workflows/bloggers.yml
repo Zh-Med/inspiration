@@ -3,14 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Check only, one short trial, or process one article
+        description: Check identity, audit full text without inference, try once, or process the shelf within budget
         type: choice
-        options: [check, once, auto]
+        options: [check, audit, once, auto]
         default: check
         required: true
-  # Optional later, only after the trial. Times are UTC.
-  # schedule:
-  #   - cron: '35 0,4,8,12 * * *'
+  # 08:45 and 16:45 Beijing. Only a public health GET until the owner enables auto-blog.
+  schedule:
+    - cron: '45 0,8 * * *'
 permissions:
   contents: read
   id-token: write

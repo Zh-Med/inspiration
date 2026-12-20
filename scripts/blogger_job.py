@@ -105,45 +105,112 @@ def process(article, mode, post=send):
     return 'published'
 
 
-def run(mode, *, feed=shelf, post=send, get=fetch_article.get_page, public=https):
-    # Authenticated preflight before any origin request, even with a stale workflow.
-    check = post('check', {'mode': mode})
-    if check.get('mode') != mode:
-        raise Stopped('mode-mismatch')
-    if mode != 'check' and not check.get('enabled'):
-        raise Stopped('generation-paused')
+def plan(article):
+    if article['status'] != 'ready' or article['scope'] != 'full':
+        return 0, 0
+    groups = summarize.groups(article['body'], summarize.MAX_CHARS)
+    count = len(groups)
+    if not count or count > summarize.MAX_UNITS:
+        return count, 0
+    # Match the v8 Worker's serialized input limit before paying for any fragment.
+    def compact(data):
+        return json.dumps(data, ensure_ascii=False, separators=(',', ':'))
+    for group in groups:
+        payload = compact({'stage': 'notes' if count > 1 else 'final', 'units': group})
+        messages = [{'role': 'system', 'content': summarize.SYSTEM}, {'role': 'user', 'content': payload}]
+        if len(compact(messages).encode()) > 14000:
+            return count, 0
+    return count, count + int(count > 1)
+
+
+def capacity(health):
+    if (health.get('codeVersion') != 8 or health.get('generation', {}).get('mode') != 'auto'
+            or health.get('enabled') is not True or health.get('priceReviewRequired') is not False):
+        return 0
+    budget = health.get('budget', {})
+    keys = ('dailyLimit', 'daily', 'monthlyLimit', 'monthly')
+    if not all(type(budget.get(k)) is int and budget[k] >= 0 for k in keys):
+        return 0
+    return max(0, min(10, budget['dailyLimit'] - budget['daily'], budget['monthlyLimit'] - budget['monthly']))
+
+
+def run(mode, *, feed=shelf, post=send, get=fetch_article.get_page, public=https,
+        remaining=None, report=None):
+    if mode not in ('audit', 'check', 'once', 'auto'):
+        raise Stopped('invalid-mode')
+    # Audit is read-only. All other paths must authenticate before fetching articles.
+    if mode != 'audit':
+        check = post('check', {'mode': mode})
+        if check.get('mode') != mode:
+            raise Stopped('mode-mismatch')
+        if mode != 'check' and not check.get('enabled'):
+            raise Stopped('generation-paused')
+    if mode == 'auto' and remaining is None:
+        remaining = capacity(public(HOST, '/health'))
     stats = {}
+    seen = set()
     for row in feed():
-        record = selected(row)
+        article = None
+        count = calls = 0
+        try:
+            record = selected(row)
+        except (KeyError, AttributeError, TypeError, ValueError):
+            record = None
         if not record:
             status = 'ineligible'
+        elif record['id'] in seen:
+            status = 'duplicate'
         elif mode == 'check':
             status = 'selected'
         else:
             article = fetch_article.fetch_article(record, online=True, get=get)
-            if article['status'] != 'ready':
+            count, calls = plan(article)
+            if article['status'] != 'ready' or article['scope'] != 'full':
                 status = 'no_full_text'
             else:
                 old = public(HOST, '/summaries?id=' + article['articleId'])['items']
                 if any(r.get('version') == summarize.version_id(article, MODEL) for r in old):
                     status = 'cached'
+                elif not calls:
+                    status = 'too_large'
+                elif mode == 'audit':
+                    status = 'ready_to_summarize'
+                elif mode == 'auto' and calls > remaining:
+                    status = 'deferred_budget'
                 else:
                     status = process(article, mode, post)
+                    if status == 'published' and mode == 'auto':
+                        remaining -= calls
+        if record:
+            seen.add(record['id'])
+        if report:
+            report(dict(id=record['id'] if record else None, status=status,
+                        extraction=article['status'] if article else None,
+                        paragraphs=len(article['body']) if article else 0, chunks=count,
+                        requiredCalls=0 if status == 'cached' else calls))
         stats[status] = stats.get(status, 0) + 1
-        if status == 'published':
-            break  # At most one article per job. Long articles can need several model calls.
+        if status == 'published' and mode == 'once':
+            break
     return stats
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=['check', 'once', 'auto'])
+    parser.add_argument('mode', choices=['audit', 'check', 'once', 'auto'])
     args = parser.parse_args()
-    if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('GITHUB_REF') != 'refs/heads/main':
+    if args.mode != 'audit' and (os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('GITHUB_REF') != 'refs/heads/main'):
         print('Hosted main workflow required')
         return 1
     try:
-        print(json.dumps(run(args.mode)))
+        remaining = None
+        if args.mode == 'auto':
+            health = https(HOST, '/health')
+            remaining = capacity(health)
+            if not remaining:
+                print('Generation paused. Check Worker mode, lock, pricing and budget.')
+                return 0 if os.environ.get('GITHUB_EVENT_NAME') == 'schedule' else 1
+        print(json.dumps(run(args.mode, remaining=remaining,
+                             report=lambda entry: print(json.dumps(entry), flush=True))))
         return 0
     except Stopped as error:
         print('Stopped:', str(error))

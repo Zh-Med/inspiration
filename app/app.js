@@ -232,14 +232,9 @@ function results(kind){const match=t=>(t.title||t.name)+(t.collection==='blogger
 const evidenceLabels={'official-claim':'Official claim · Not independently verified','publisher-claim':'Publisher claim','publisher-curated':'Cover selection · Study type unconfirmed','media-report':'Media report · Not independently verified','author-commentary':'Author commentary','community-observation':'Community discussion · Unverified','preprint':'Preprint · Not peer reviewed','title-only':'Title only · Unverified','repository-metadata':'GitHub metadata · Not tested'};
 function safeLink(url,label,showIcon=true){try{const u=new URL(url);if(u.protocol!=='https:'||u.username||u.password)return '';return `<a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}${showIcon?' '+icon('external'):''}</a>`}catch{return ''}}
 function blogSummary(t,record,state){
- const text=record?.summary||t.blogBrief?.text||t.feedDescription;
- if(text){
-  const basis=record?'AI-generated from the full post':!t.blogBrief?'Publisher’s description':
-   t.blogBrief.basis==='summary'?'Based on the published summary':'Based on public excerpts';
-  return `<h2>Summary</h2><p>${esc(text)}</p><small>${basis}</small>`;
- }
+ if(record?.scope==='full'&&record.summary)return `<h2>Summary</h2><p>${esc(record.summary)}</p>`;
  if(t.originalBlocks?.length)return '';
- return '<p>'+({loading:'Loading English summary…',error:'Could not load the summary. Reconnect or reopen this post to try again.',empty:'No English summary has been published for this post.'})[state]+'</p>';
+ return '<p>'+({loading:'Loading English summary…',error:'Could not load the summary. Reconnect or reopen this post to try again.',empty:'No full-text summary is available for this post.'})[state]+'</p>';
 }
 function blogReading(t,record){
  const blocks=t.originalBlocks||[];
@@ -263,7 +258,7 @@ async function refreshBlogReading(container,item){
  try{record=await client.lookup(item)||record}catch{state='error'}
  // A late response must never replace another article, or reset the reading position.
  if(!slot.isConnected||location.hash!==route||currentReadingItem()?.id!==item.id)return;
- // A cached link-only page may have received its brief while this request was pending.
+ // A cached link-only page may have received a verified snapshot while this request was pending.
  if(!record&&slot.querySelector('h2'))return;
  const html=blogSummary(item,record,state);
  if(slot.innerHTML!==html)slot.innerHTML=html;
@@ -373,10 +368,11 @@ document.addEventListener('content-update',e=>{
   const item=currentReadingItem();
   const fresh=data.bloggers?.items?.find(p=>p.id===item?.id);
   if(fresh&&item&&fresh.url===item.url&&fresh.title===item.title&&
-     !item.blogBrief&&!item.feedDescription&&(fresh.blogBrief||fresh.feedDescription)){
+     fresh.fullSummary&&!item.fullSummary){
    // Fill the empty summary in place. The rest of the shelf still waits until the reader leaves.
    const slot=$('#main [data-blog-summary]');
-   if(slot?.dataset.blogSummary===item.id&&!slot.querySelector('h2'))slot.innerHTML=blogSummary(fresh,window.SummaryClient?.cached(fresh),'empty');
+   const record=window.SummaryClient?.cached(fresh);
+   if(record&&slot?.dataset.blogSummary===item.id&&!slot.querySelector('h2'))slot.innerHTML=blogSummary(fresh,record,'empty');
   }
  }
  if(resumed&&data.updatedAt===contentUpdatedAt&&data.status===contentStatus&&!(route==='today'&&shelfDate!==NewsDates.today()))return;

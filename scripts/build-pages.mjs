@@ -6,11 +6,41 @@ import {readState,dataDir} from '../server/store.mjs';
 import {contentView,publicEvent,publicTool} from '../server/api.mjs';
 import {retiredSourceIds} from '../server/config.mjs';
 import {bloggerLinks} from '../server/bloggers.mjs';
+import summaryRules from '../app/summary-client.js';
+
+async function readPublished(id){
+ const url='https://inspiration.landooomed.workers.dev/summaries?id='+id;
+ const response=await fetch(url,{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(7000)});
+ if(!response.ok)throw Error('Worker unavailable');
+ const payload=await response.json();
+ if(payload?.schemaVersion!==1||!Array.isArray(payload.items)||payload.items.length>1)throw Error('Invalid response');
+ return payload.items[0];
+}
+
+// Only public GETs. No generation, stored input, or private fields in the static site.
+async function includePublished(items,read){
+ let failed=0;
+ await Promise.all(items.map(async item=>{
+  if(!/^blog-[a-f0-9]{24}$/.test(item.id))return;
+  try{
+   const r=await read(item.id);
+   if(!r)return;
+   if(!summaryRules.blogMatches(item,r)){failed++;return}
+   const {id,articleId,collection,schemaVersion,originalUrl,bodyHash,version,model,rulesVersion,
+          scope,generatedAt,summary,refs,coverage:{chunks,paragraphs}}=r;
+   item.fullSummary={id,articleId,collection,schemaVersion,originalUrl,bodyHash,version,model,rulesVersion,
+                     scope,generatedAt,summary,refs,coverage:{chunks,paragraphs}};
+  }catch{failed++}
+ }));
+ return failed;
+}
 // Explicit asset list: never recursively copy the workspace or runtime data.
 export const assets=['index.html','style.css','app.js','provider-settings.js','summary-client.js','content.js','runtime-config.js','news-dates.js','calendar.js','collection-motion.js','scene.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','paper-gold.webp','paper-blank-1.webp','paper-blank-2.webp','paper-blank-3.webp','paper-blank-4.webp','paper-blank-5.webp','paper-breath.webp','sw.js'];
-export async function buildPages({dir=dataDir,out=resolve('dist'),publicBuild=false}={}){
+export async function buildPages({dir=dataDir,out=resolve('dist'),publicBuild=false,readSummary=null}={}){
  const state=await readState(dir),view=contentView(state);
  if(publicBuild)view.bloggers=bloggerLinks(view.bloggers);
+ const blogs=view.bloggers?.items||[];
+ const failed=publicBuild&&readSummary?await includePublished(blogs,readSummary):0;
  if(!state.updatedAt||(!view.stories.length&&!view.bloggers?.items.length&&!Object.values(view.tldrIssues||{}).some(i=>i.items.length)))throw Error('No collected reading content; refusing to publish an empty replacement');
  const root=resolve(out);
  if(root===resolve('.')||!['dist','site'].includes(root.split('/').pop()))throw Error('Build output must be a dedicated dist or site directory');
@@ -31,10 +61,16 @@ export async function buildPages({dir=dataDir,out=resolve('dist'),publicBuild=fa
  await writeFile(join(root,'.nojekyll'),'');
  const tldr=Object.values(view.tldrIssues||{}).at(-1);
  const report={builtAt:new Date().toISOString(),contentUpdatedAt:state.updatedAt,stories:view.stories.length,tools:view.tools.length,bloggerItems:view.bloggers?.items.length||0,tldrDate:tldr?.date??null,tldrStatus:tldr?.status??null,tldrItems:tldr?.items.length??0,issues:Object.keys(view.digests).length,status:view.status,summaryServiceConfigured:true,summaryServiceVerified:false};
- const blogs=view.bloggers?.items||[];
- report.bloggerBriefs=blogs.filter(p=>p.blogBrief).length;
- report.bloggerDescriptions=blogs.filter(p=>!p.blogBrief&&p.feedDescription).length;
- report.bloggerLinksOnly=blogs.filter(p=>!p.blogBrief&&!p.feedDescription&&!p.originalBlocks?.length).length;
+ report.bloggerFullSummaries=blogs.filter(p=>p.fullSummary).length;
+ report.bloggerMissingSummaries=blogs.length-report.bloggerFullSummaries;
+ report.bloggerLookupFailures=failed;
  await writeFile(join(root,'build-info.json'),JSON.stringify(report,null,2)+'\n');return report;
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){try{console.log(JSON.stringify(await buildPages({publicBuild:process.env.GITHUB_ACTIONS==='true'}),null,2))}catch(e){console.error(e.message);process.exitCode=1}}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ try{
+  const publicBuild=process.env.GITHUB_ACTIONS==='true';
+  const report=await buildPages({publicBuild,readSummary:publicBuild?readPublished:null});
+  console.log(JSON.stringify(report,null,2));
+  if(publicBuild&&report.bloggerMissingSummaries)console.warn('::warning::Missing full-text summaries: '+report.bloggerMissingSummaries+'/'+report.bloggerItems);
+ }catch(e){console.error(e.message);process.exitCode=1}
+}
