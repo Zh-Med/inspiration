@@ -234,7 +234,14 @@ function safeLink(url,label,showIcon=true){try{const u=new URL(url);if(u.protoco
 function blogSummary(t,record,state){
  if(record?.scope==='full'&&record.summary)return `<h2>Summary</h2><p>${esc(record.summary)}</p>`;
  if(t.originalBlocks?.length)return '';
- return '<p>'+({loading:'Loading English summary…',error:'Could not load the summary. Reconnect or reopen this post to try again.',empty:'No full-text summary is available for this post.'})[state]+'</p>';
+ return '<p>'+({
+  loading:'Loading English summary…',
+  empty:'No full-text summary has been published for this post yet.',
+  rejected:'The summary did not pass validation and was not published.',
+  invalid:'The available summary could not be verified for this version of the post.',
+  offline:'Offline. The summary will refresh when you reconnect.',
+  error:'Could not load the summary from the service.'
+ })[state]+'</p>';
 }
 function blogReading(t,record){
  const blocks=t.originalBlocks||[];
@@ -255,13 +262,29 @@ async function refreshBlogReading(container,item){
  const client=window.SummaryClient;
  const route=location.hash;
  let record=client?.cached(item),state='empty';
- try{record=await client.lookup(item)||record}catch{state='error'}
+ try{record=await client.lookup(item)||record}catch(error){
+  if(error.message==='Summary rejected')state='rejected';
+  else if(['Invalid summaries','No matching blog revision'].includes(error.message))state='invalid';
+  else state=window.navigator?.onLine===false?'offline':'error';
+ }
  // A late response must never replace another article, or reset the reading position.
  if(!slot.isConnected||location.hash!==route||currentReadingItem()?.id!==item.id)return;
  // A cached link-only page may have received a verified snapshot while this request was pending.
  if(!record&&slot.querySelector('h2'))return;
+ slot.dataset.blogState=record?'ready':state;
  const html=blogSummary(item,record,state);
  if(slot.innerHTML!==html)slot.innerHTML=html;
+}
+function retryVisibleBlog(){
+ if(document.hidden||!location.hash.startsWith('#story/blog-')||window.navigator?.onLine===false)return;
+ const item=currentReadingItem();
+ const panels=[$('#main')];
+ if($('#provider-button')?.getAttribute('aria-expanded')==='true')panels.push($('#reading-result'));
+ for(const panel of panels){
+  const slot=panel?.querySelector('[data-blog-summary]');
+  if(slot?.dataset.blogState&&slot.dataset.blogState!=='ready'&&!slot.querySelector('h2'))
+   void refreshBlogReading(panel,item);
+ }
 }
 function dateText(value){return value?new Intl.DateTimeFormat('en',{timeZone:'Asia/Shanghai',dateStyle:'medium',timeStyle:'short'}).format(new Date(value)):'Unavailable'}
 function newsDateText(value){return value&&Number.isFinite(Date.parse(value))?NewsDates.today(new Date(value)):'Date unavailable'}
@@ -354,6 +377,9 @@ function applyContent(data){
 }
 applyContent(Content.snapshot);
 document.addEventListener('content-storage-warning',()=>toast('Low storage. Some items could not be saved offline.'));
+window.addEventListener('online',retryVisibleBlog);
+window.addEventListener('pageshow',retryVisibleBlog);
+document.addEventListener('visibilitychange',retryVisibleBlog);
 function contentRefreshBusy(){return newsLaunch||routeTransition||deckDrag||deckFrame||deckWheelTimer}
 function flushResumedContent(){
  clearTimeout(contentRefreshTimer);contentRefreshTimer=0;

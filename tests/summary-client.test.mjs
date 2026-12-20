@@ -97,3 +97,15 @@ test('static Blogger snapshots include only verified full records and work offli
  assert.equal(client.cached(published[0]).summary,full.summary);
  assert.equal(client.cached({...published[0],fullSummary:{...full,scope:'excerpt'}}),undefined);
 });
+
+test('a rejected generation is separate from an absent record or an unreadable response',async()=>{
+ for(const [body,reason] of [
+  [{schemaVersion:1,items:[],generationStatus:'rejected'},/Summary rejected/],
+  [{schemaVersion:1,items:[{...full,scope:'excerpt'}]},/No matching blog revision/],
+  [{schemaVersion:7,items:[]},/Invalid summaries/]
+ ]){
+  const client=blogClient(async()=>({ok:true,json:async()=>body}));
+  await assert.rejects(client.lookup(blog),reason);
+  assert.equal(client.cached(blog),undefined);
+ }
+});

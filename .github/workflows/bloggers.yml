@@ -3,11 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Check identity, audit full text without inference, try once, or process the shelf within budget
+        description: Read-only (check, audit, diagnose) or paid (once, auto, targeted retry)
         type: choice
-        options: [check, audit, once, auto]
+        options: [check, audit, diagnose, once, auto, retry]
         default: check
         required: true
+      article_id:
+        description: Only for retry. Paste the rejected blog ID from the auto log (paid, one retry per failed step)
+        type: string
+        required: false
   # 08:45 and 16:45 Beijing. Only a public health GET until the owner enables auto-blog.
   schedule:
     - cron: '45 0,8 * * *'
@@ -29,4 +33,5 @@ jobs:
       - name: Run Bloggers in memory
         env:
           BLOG_MODE: ${{ github.event_name == 'schedule' && 'auto' || inputs.mode }}
+          BLOG_RETRY_ID: ${{ inputs.article_id }}
         run: python3 -B scripts/blogger_job.py "$BLOG_MODE"

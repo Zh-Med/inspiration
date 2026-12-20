@@ -53,6 +53,9 @@
 2. [任务脚本](../scripts/blogger_job.py) 按清单 ID 访问批准域名，调用[抓取脚本](../scripts/fetch_article.py)提取编号正文。遇到登录、验证、订阅限制或无法确认全文时跳过。只把 `ready` 和 `scope=full` 的结果交给[总结脚本](../scripts/summarize.py)。相同正文和规则命中缓存则跳过。短文一次，长文每组一次再综合一次，剩余额度不足则顺延。完整覆盖、引用范围和数字校验通过后才发布。分组确认不等于逐句事实核验。
 3. [公开构建](../scripts/build-pages.mjs) 用只读 GET 按 ID 取已发布摘要，向 `data/content.json` 和单篇 JSON 写入 `fullSummary` 白名单字段。[客户端](../app/summary-client.js) 优先读取已验证的静态快照和缓存，打开文章再按 ID 查询新结果。两处共用 ID、原站地址、模型规则、时间、全文范围、指纹格式、覆盖数与引用范围检查。正文指纹由 Python 在原文端计算，静态站无法自行检测无日期的原文修订。正文和中间稿不进入站点或日志。
 4. `build-info.json` 中 `bloggerFullSummaries` 和 `bloggerMissingSummaries` 分别统计已有和缺少全文摘要的篇数，`bloggerLookupFailures` 是查询失败或结果不合格的篇数。缺少摘要时公开构建会发出警告。构建和打开文章都不调用模型。
+5. Worker v9 支持手动 `diagnose`。在 check-blog 或 auto-blog 下，只读核对当前清单各篇的处理版本、失败步骤和预计重试次数。旧版 invalid-output 的细分原因无法恢复。普通 auto 跳过同版已拒绝步骤，其他文章继续。凭据、余额、限流和存储等服务故障仍会阻止后续付费处理。
+6. 在 auto-blog 下，手动选择 `retry` 并填写诊断中已拒绝的 article_id。只处理该篇，每个失败步骤最多额外付费一次，成功步骤尽量复用，后续未完成步骤正常计费。版本不同、无失败记录或额度不足时不会开始新的重试。线上 Worker 需要账户持有人单独升级，GitHub Pages 发布不会改变 Worker。
+7. 阅读页与打开的 Vision 在重连、返回前台时重查未显示的结果。无记录和单篇输出被拒分开提示，不用网络错误推断生成状态。
 
 栏目限额见 [配置](../server/config.mjs)、[推荐批次](../server/editorial.mjs)和 [TLDR 采集](../server/tldr.mjs)。官方事件的优先排序只用于内容展示。
 

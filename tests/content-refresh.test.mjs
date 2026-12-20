@@ -64,3 +64,40 @@ test('a cached link-only blog gets a verified full-text summary without shifting
  slot.querySelector=()=>({});slot.innerHTML='Published summary';
  refresh();assert.equal(slot.innerHTML,'Published summary');
 });
+
+test('reconnection updates detail and open Vision in place, keeps valid text and distinguishes failures',async()=>{
+ const item={id:'blog-'+'d'.repeat(24),collection:'bloggers'},events={};
+ const panel=()=>{
+  const slot={isConnected:true,dataset:{blogSummary:item.id},querySelector:()=>null};
+  return {slot,querySelector:()=>slot};
+ };
+ const main=panel(),vision=panel(),els={'#main':main,'#reading-result':vision,'#provider-button':{getAttribute:()=>'true'}};
+ const client={cached:()=>null,lookup:async()=>{throw Error('unreachable')}};
+ const on=(event,f)=>events[event]=f;
+ const ctx={window:{SummaryClient:client,navigator:{onLine:false},addEventListener:on},
+  document:{hidden:false,addEventListener:on},location:{hash:'#story/'+item.id},currentReadingItem:()=>item,
+  esc:s=>s,$:s=>els[s]};
+ const refresh=vm.runInNewContext(app.slice(app.indexOf('function blogSummary('),app.indexOf('function dateText'))+
+  app.slice(app.indexOf("window.addEventListener('online',retryVisibleBlog)"),app.indexOf('function contentRefreshBusy'))+
+  ';refreshBlogReading',ctx);
+ const settle=()=>new Promise(done=>setImmediate(done));
+ for(const surface of [main,vision]){
+  await refresh(surface,item);
+  assert.match(surface.slot.innerHTML,/Offline/);
+ }
+ ctx.window.navigator.onLine=true;
+ client.lookup=async()=>undefined;
+ events.online();await settle();
+ for(const surface of [main,vision])assert.match(surface.slot.innerHTML,/No full-text summary/);
+ for(const [why,pattern] of [['Summary rejected',/did not pass validation/],['Invalid summaries',/could not be verified/]]){
+  client.lookup=async()=>{throw Error(why)};
+  events.pageshow();await settle();
+  assert.match(main.slot.innerHTML,pattern);
+ }
+ client.lookup=async()=>({scope:'full',summary:'English full-text result.'});
+ events.visibilitychange();await settle();
+ for(const surface of [main,vision])assert.match(surface.slot.innerHTML,/<h2>Summary<\/h2><p>English/);
+ client.lookup=async()=>{throw Error('late')};
+ events.online();await settle();
+ assert.match(main.slot.innerHTML,/English/);
+});

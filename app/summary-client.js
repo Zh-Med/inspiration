@@ -45,7 +45,7 @@ else window.SummaryClient=(()=>{
   const target=preview()?'./reading-api'+path:origin+path;
   const response=await fetch(target,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw Error('Summary service unavailable');
-  return response.json();
+  try{return await response.json()}catch{throw Error('Invalid summaries')}
  }
  function unpack(data){
   if(data?.schemaVersion!==1||!Array.isArray(data.items)||data.items.length>30)throw Error('Invalid summaries');
@@ -84,7 +84,11 @@ else window.SummaryClient=(()=>{
   if(!/^blog-[a-f0-9]{24}$/.test(item.id))throw Error('Invalid blog ID');
   const id=item.id;
   if(!blogRequests.has(id)){
-   const request=get('/summaries?id='+id).then(unpack).finally(()=>blogRequests.delete(id));
+   const request=get('/summaries?id='+id).then(data=>{
+    const items=unpack(data);
+    if(!items.length&&data.generationStatus==='rejected')throw Error('Summary rejected');
+    return items;
+   }).finally(()=>blogRequests.delete(id));
    blogRequests.set(id,request);
   }
   const items=await blogRequests.get(id);
