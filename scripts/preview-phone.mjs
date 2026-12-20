@@ -41,7 +41,7 @@ export function createPhonePreview({root=resolve('dist'),host='127.0.0.1',getSum
    }
    if(path==='/reading-api/summaries'||path==='/reading-api/health'){
     const id=new URL(req.url,'http://preview').searchParams.get('id');
-    if(id!==null&&!/^(event|repo|tldr)-[a-f0-9]{24}$/.test(id)){res.writeHead(400).end();return}
+    if(id!==null&&!/^(event|repo|tldr|blog)-[a-f0-9]{24}$/.test(id)){res.writeHead(400).end();return}
     try{
      let data;
      if(path.endsWith('/health'))data=await getSummary('/health');

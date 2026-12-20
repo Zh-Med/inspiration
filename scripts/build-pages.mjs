@@ -31,6 +31,10 @@ export async function buildPages({dir=dataDir,out=resolve('dist'),publicBuild=fa
  await writeFile(join(root,'.nojekyll'),'');
  const tldr=Object.values(view.tldrIssues||{}).at(-1);
  const report={builtAt:new Date().toISOString(),contentUpdatedAt:state.updatedAt,stories:view.stories.length,tools:view.tools.length,bloggerItems:view.bloggers?.items.length||0,tldrDate:tldr?.date??null,tldrStatus:tldr?.status??null,tldrItems:tldr?.items.length??0,issues:Object.keys(view.digests).length,status:view.status,summaryServiceConfigured:true,summaryServiceVerified:false};
+ const blogs=view.bloggers?.items||[];
+ report.bloggerBriefs=blogs.filter(p=>p.blogBrief).length;
+ report.bloggerDescriptions=blogs.filter(p=>!p.blogBrief&&p.feedDescription).length;
+ report.bloggerLinksOnly=blogs.filter(p=>!p.blogBrief&&!p.feedDescription&&!p.originalBlocks?.length).length;
  await writeFile(join(root,'build-info.json'),JSON.stringify(report,null,2)+'\n');return report;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){try{console.log(JSON.stringify(await buildPages({publicBuild:process.env.GITHUB_ACTIONS==='true'}),null,2))}catch(e){console.error(e.message);process.exitCode=1}}

@@ -26,6 +26,10 @@ for el in root.iter():
         del items[-1]['excerpt']
         items[-1]['bodyMarkup']=body
         items[-1]['summaryMarkup']=excerpt if not body else ''
+        # A standalone publisher description can accompany a separate full post.
+        # Never treat Atom summary alone as a blurb (some feeds put the post there).
+        if body and excerpt and len(excerpt)<=500:
+            items[-1]['description']=html.unescape(excerpt)
         items[-1]['title']=html.unescape(items[-1]['title'])
         items[-1]['restricted']=bool(re.search(r'paid subscribers only|this post is for (paying |paid )?subscribers|subscribe to (read|continue) (the |this )?(rest|full post)|class=["\x27]paywall',body+' '+excerpt,re.I))
     if len(items)>=200: break

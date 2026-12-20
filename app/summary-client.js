@@ -3,6 +3,7 @@ window.SummaryClient=(()=>{
  const origin='https://inspiration.landooomed.workers.dev';
  const cacheKey='inspiration:article-readings-v2';
  const bases=new Set(['source-excerpt','article-passages','readme-excerpt','paper-abstract']);
+ const blogRequests=new Map();
  let pending=null,records=[],loadedAt=0;
  let cache=[];
  try {
@@ -26,7 +27,29 @@ window.SummaryClient=(()=>{
   if(!pending)pending=get('/summaries').then(data=>{records=unpack(data);loadedAt=Date.now();return records}).finally(()=>{pending=null});
   return pending;
  }
+ function articleUrl(value){
+  try{
+   const u=new URL(value);
+   if(u.protocol!=='https:'||u.username||u.password)return null;
+   u.pathname=u.pathname.replace(/\/$/,'');
+   return u.href;
+  }catch{return null}
+ }
+ function blogMatches(item,r){
+  const age=Date.now()-Date.parse(r.generatedAt);
+  const url=articleUrl(item.url);
+  return r.schemaVersion===1&&r.collection==='bloggers'&&r.articleId===item.id&&
+   /^blog-[a-f0-9]{24}$/.test(item.id)&&!!url&&articleUrl(r.originalUrl)===url&&
+   r.scope==='full'&&r.rulesVersion==='en-blog-v2'&&typeof r.model==='string'&&!!r.model&&
+   /^[a-f0-9]{64}$/.test(r.bodyHash)&&/^[a-f0-9]{64}$/.test(r.version)&&
+   (!item.bodyHash||item.bodyHash===r.bodyHash)&&
+   age>=-300000&&age<30*86400000&&
+   ![item.publishedAt,item.sourceUpdatedAt].some(d=>Date.parse(d)>Date.parse(r.generatedAt))&&
+   typeof r.summary==='string'&&r.summary.length<=1600&&/[a-z]{2}/i.test(r.summary)&&
+   !/<[^>]+>|https?:\/\/|\ufffd/i.test(r.summary);
+ }
  function matches(item,r){
+  if(item?.collection==='bloggers')return !!r&&r.id===item.id&&blogMatches(item,r);
   if(!item||!r||r.id!==item.id||r.verification!=='model-generated-not-independent-evidence')return false;
   const tool=item.collection==='tools',tldr=item.collection==='tldr';
   const text=String(tool?item.readmeExcerpt||item.summary||'':item.body||item.summary||'').trim().slice(0,2200);
@@ -48,7 +71,23 @@ window.SummaryClient=(()=>{
   try{localStorage.setItem(cacheKey,JSON.stringify(cache))}catch{}
  }
  function cached(item){return best(item,cache)}
+ // The v8 list contains legacy notes only. A blog record is available by ID.
+ async function lookupBlog(item){
+  if(!/^blog-[a-f0-9]{24}$/.test(item.id))throw Error('Invalid blog ID');
+  const id=item.id;
+  if(!blogRequests.has(id)){
+   const request=get('/summaries?id='+id).then(unpack).finally(()=>blogRequests.delete(id));
+   blogRequests.set(id,request);
+  }
+  const items=await blogRequests.get(id);
+  const fresh=best(item,items);
+  if(items.length&&!fresh)throw Error('No matching blog revision');
+  const result=best(item,[fresh,cached(item)]);
+  if(result&&result===fresh)remember(result);
+  return result;
+ }
  async function lookup(item){
+  if(item.collection==='bloggers')return lookupBlog(item);
   const batch=await list();
   let result=best(item,batch);
   if(!result)result=best(item,unpack(await get('/summaries?id='+encodeURIComponent(item.id))));
@@ -72,6 +111,6 @@ window.SummaryClient=(()=>{
    return changed?{...data,stories}:data;
   }catch{return data}
  }
- async function status(){try{const h=await get('/health');if(!h.enabled)return 'Summary service connected but not enabled';return h.lastRun?.status==='provider-failed'?'Generation paused. Saved summaries remain available.':'Summary service connected'}catch{return 'Summary service unavailable. Source excerpts remain available.'}}
+ async function status(){try{const h=await get('/health');if(!h.enabled&&h.mode==='bloggers')return 'New summaries paused. Published summaries remain available.';if(!h.enabled)return 'Summary service connected but not enabled';return h.lastRun?.status==='provider-failed'?'Generation paused. Saved summaries remain available.':'Summary service connected'}catch{return 'Summary service unavailable. Source excerpts remain available.'}}
  return {enrich,status,matches,cached,lookup,clear};
 })();

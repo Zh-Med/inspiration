@@ -28,5 +28,7 @@ test('LAN reads through fixed public API and preserves the live excerpt alongsid
   await fetch(base+'/reading-api/summaries');assert.deepEqual(paths,['/summaries']);
   assert.equal((await fetch(base+'/reading-api/summaries?id=bad')).status,400);
   await fetch(base+'/reading-api/summaries?id='+id);assert.equal(paths.at(-1),'/summaries?id='+id);
+  const blog='blog-'+'b'.repeat(24);
+  await fetch(base+'/reading-api/summaries?id='+blog);assert.equal(paths.at(-1),'/summaries?id='+blog);
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r))}
 });

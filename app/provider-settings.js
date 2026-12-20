@@ -48,7 +48,8 @@
   panel.querySelector('[data-provider-close]').focus({preventScroll:true});
   if(!item){status.textContent='Select a story, tool or paper to open Vision.';return}
   if(item.collection==='bloggers'){
-   result.innerHTML=blogReading(item);return;
+   result.innerHTML=blogReading(item,window.SummaryClient?.cached(item));
+   await refreshBlogReading(result,item);return;
   }
   if(isPaper(item)){
    if(readableItem(item)){paragraph('Original abstract');paragraph(item.originalAbstract);status.textContent='Abstract only · Full text not reviewed.'}

@@ -32,3 +32,40 @@ test('article lookup accepts analysis only for this revision and falls back to t
  assert.equal(client.matches(item,{...v2,model:'codex-preview'}),false);
  client.clear();assert.equal(client.cached(item),undefined);
 });
+
+const blog={collection:'bloggers',id:'blog-'+'3'.repeat(24),url:'https://author.example/p/story',publishedAt:'2026-01-01T00:00:00Z'};
+const full={schemaVersion:1,collection:'bloggers',id:blog.id,articleId:blog.id,originalUrl:blog.url+'/',
+ model:'V4.1-Flash-1214',rulesVersion:'en-blog-v2',scope:'full',generatedAt:new Date().toISOString(),
+ summary:'An English summary of the article.',bodyHash:'a'.repeat(64),version:'b'.repeat(64)};
+function blogClient(fetch,storage=new Map()){
+ const window={InspirationRuntime:{llmServiceUrl:'https://inspiration.landooomed.workers.dev'}};
+ const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+ vm.runInNewContext(source,{window,fetch,localStorage,URL,AbortSignal,Date});
+ return window.SummaryClient;
+}
+test('v8 blog lookups use only the ID endpoint and share pending requests and cached English text',async()=>{
+ const paths=[],storage=new Map();
+ const client=blogClient(async(url,options)=>{
+  paths.push(url);assert.equal(options.credentials,'omit');
+  return {ok:true,json:async()=>({schemaVersion:1,items:[full]})};
+ },storage);
+ const [a,b]=await Promise.all([client.lookup(blog),client.lookup(blog)]);
+ assert.equal(a.summary,full.summary);assert.equal(b.summary,full.summary);
+ assert.deepEqual(paths,['https://inspiration.landooomed.workers.dev/summaries?id='+blog.id]);
+ const offline=blogClient(async()=>{throw Error('offline')},storage);
+ assert.equal(offline.cached(blog).summary,full.summary);
+ await assert.rejects(offline.lookup(blog),/offline/);
+ offline.clear();assert.equal(offline.cached(blog),undefined);
+});
+test('blog checks reject unrelated, stale and malformed records and distinguish empty results',async()=>{
+ const client=blogClient(async()=>({ok:true,json:async()=>({schemaVersion:1,items:[]})}));
+ assert.equal(await client.lookup(blog),undefined);
+ for(const change of [{collection:'news'},{id:'other'},{articleId:'other'},{scope:'excerpt'},
+  {originalUrl:blog.url+'s'},{originalUrl:'https://other.example/p/story/'},{originalUrl:blog.url+'?x'},
+  {rulesVersion:'other'},{version:'bad'},{generatedAt:'2020-01-01'},{summary:' '},{summary:'<img onerror=attack>'}]){
+  assert.equal(client.matches(blog,{...full,...change}),false,JSON.stringify(change));
+ }
+ assert.equal(client.matches({...blog,bodyHash:'b'.repeat(64)},full),false);
+ assert.equal(client.matches({...blog,sourceUpdatedAt:new Date(Date.now()+1000).toISOString()},full),false);
+ assert.equal(client.matches(item,full),false);
+});

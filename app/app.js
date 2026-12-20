@@ -231,7 +231,17 @@ function list(kind){const saved=kind==='saved';return intro(saved?'Bookmarks':'W
 function results(kind){const match=t=>(t.title||t.name)+(t.collection==='bloggers'?t.source:t.summary)+t.english;const news=stories.filter(t=>bookmarks.includes(t.id)&&match(t).toLowerCase().includes(query.toLowerCase()));const ts=tools.filter(t=>(kind!=='saved'||bookmarks.includes(t.id))&&match(t).toLowerCase().includes(query.toLowerCase())&&(kind==='saved'||filter==='All'||filter===categoryLabel(t.category)));let html=kind==='saved'?(filter!=='Tools'?news.map(row).join(''):'')+(filter!=='News'?ts.map(toolRow).join(''):''):ts.map(toolRow).join('');return html||`<div class="empty">${icon(kind==='saved'?'bookmark':'search')}<h2>${query?'No matches':kind==='saved'?'No bookmarks yet':'Nothing in this category yet'}</h2><p>${query?'Try another search.':'Bookmark an article or tool to find it here.'}</p>${!query&&kind==='saved'?'<a class="primary" href="#today">Today</a>':''}</div>`}
 const evidenceLabels={'official-claim':'Official claim · Not independently verified','publisher-claim':'Publisher claim','publisher-curated':'Cover selection · Study type unconfirmed','media-report':'Media report · Not independently verified','author-commentary':'Author commentary','community-observation':'Community discussion · Unverified','preprint':'Preprint · Not peer reviewed','title-only':'Title only · Unverified','repository-metadata':'GitHub metadata · Not tested'};
 function safeLink(url,label,showIcon=true){try{const u=new URL(url);if(u.protocol!=='https:'||u.username||u.password)return '';return `<a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}${showIcon?' '+icon('external'):''}</a>`}catch{return ''}}
-function blogReading(t){
+function blogSummary(t,record,state){
+ const text=record?.summary||t.blogBrief?.text||t.feedDescription;
+ if(text){
+  const basis=record?'AI-generated from the full post':!t.blogBrief?'Publisher’s description':
+   t.blogBrief.basis==='summary'?'Based on the published summary':'Based on public excerpts';
+  return `<h2>Summary</h2><p>${esc(text)}</p><small>${basis}</small>`;
+ }
+ if(t.originalBlocks?.length)return '';
+ return '<p>'+({loading:'Loading English summary…',error:'Could not load the summary. Reconnect or reopen this post to try again.',empty:'No English summary has been published for this post.'})[state]+'</p>';
+}
+function blogReading(t,record){
  const blocks=t.originalBlocks||[];
  const body=blocks.map(({kind,parts})=>{
   const text=parts.map(p=>typeof p==='string'?esc(p):safeLink(p.href,p.text,false)||esc(p.text)).join('').trim();
@@ -241,8 +251,22 @@ function blogReading(t){
   if(kind==='bullet')return `<p class="blog-bullet">${text}</p>`;
   return `<p>${text}</p>`;
  }).join('');
- return `<section class="news-summary blog-text" lang="en" aria-label="Blog post">${body}
-  <p class="blog-original">${safeLink(t.url,body?'View on original site':'Read on '+t.source)}</p></section>`;
+ return `<section class="news-summary blog-text" lang="en" aria-label="Blog post">
+  <div data-blog-summary="${esc(t.id)}" aria-live="polite">${blogSummary(t,record,'loading')}</div>${body}</section>`;
+}
+async function refreshBlogReading(container,item){
+ const slot=container.querySelector('[data-blog-summary]');
+ if(!slot||!item||slot.dataset.blogSummary!==item.id)return;
+ const client=window.SummaryClient;
+ const route=location.hash;
+ let record=client?.cached(item),state='empty';
+ try{record=await client.lookup(item)||record}catch{state='error'}
+ // A late response must never replace another article, or reset the reading position.
+ if(!slot.isConnected||location.hash!==route||currentReadingItem()?.id!==item.id)return;
+ // A cached link-only page may have received its brief while this request was pending.
+ if(!record&&slot.querySelector('h2'))return;
+ const html=blogSummary(item,record,state);
+ if(slot.innerHTML!==html)slot.innerHTML=html;
 }
 function dateText(value){return value?new Intl.DateTimeFormat('en',{timeZone:'Asia/Shanghai',dateStyle:'medium',timeStyle:'short'}).format(new Date(value)):'Unavailable'}
 function newsDateText(value){return value&&Number.isFinite(Date.parse(value))?NewsDates.today(new Date(value)):'Date unavailable'}
@@ -302,7 +326,7 @@ function detail(id,isTool){
  if(t.collection==='bloggers')return `<article class="article news-article" lang="en">
   <div class="skill-heading"><h1>${esc(t.title)}</h1>${bookmark(t.id)}</div>
   <div class="news-byline"><span class="news-source">${safeLink(t.url,t.source,false)||esc(t.source)}</span><time datetime="${esc(t.publishedAt)}">${esc(newsDateText(t.publishedAt))}</time></div>
-  ${blogReading(t)}</article>`;
+  ${blogReading(t,window.SummaryClient?.cached(t))}</article>`;
  if(t.collection==='tldr')return `<article class="article news-article" lang="en"><h1>${esc(t.title)}</h1><div class="news-byline"><span class="news-source">${safeLink(t.url,'TLDR',false)}</span><time datetime="${esc(t.collectedAt)}">Collected ${esc(t.selectionDate)}</time></div><section class="news-summary" aria-label="Original excerpt"><h2>Original excerpt</h2><p>${esc(t.summary||'Open TLDR to read this story.')}${t.excerptTruncated&&t.summary?'…':''}</p><p>${safeLink(t.url,'Read on TLDR')} · ${safeLink(t.originalUrl,'Original article')}</p></section></article>`;
  if(!isTool)return readingPage(t);
  const repo=t.fullName||t.name||t.english;
@@ -345,6 +369,16 @@ function flushResumedContent(){
 document.addEventListener('content-update',e=>{
  const data=e.detail,resumed=e.refreshReason==='resume';
  const route=location.hash.slice(1)||'today';
+ if(resumed&&route.startsWith('story/blog-')){
+  const item=currentReadingItem();
+  const fresh=data.bloggers?.items?.find(p=>p.id===item?.id);
+  if(fresh&&item&&fresh.url===item.url&&fresh.title===item.title&&
+     !item.blogBrief&&!item.feedDescription&&(fresh.blogBrief||fresh.feedDescription)){
+   // Fill the empty summary in place. The rest of the shelf still waits until the reader leaves.
+   const slot=$('#main [data-blog-summary]');
+   if(slot?.dataset.blogSummary===item.id&&!slot.querySelector('h2'))slot.innerHTML=blogSummary(fresh,window.SummaryClient?.cached(fresh),'empty');
+  }
+ }
  if(resumed&&data.updatedAt===contentUpdatedAt&&data.status===contentStatus&&!(route==='today'&&shelfDate!==NewsDates.today()))return;
  if(contentRefreshBusy()||$('.article')||(!resumed&&route!=='collections'&&shelfKindForRoute(route)&&shelfContent.length)){
   pendingContent=data;pendingResumeRefresh=pendingResumeRefresh||resumed;
@@ -352,7 +386,7 @@ document.addEventListener('content-update',e=>{
  }
  pendingContent=null;pendingResumeRefresh=false;applyContent(data);render(true);
 });
-function renderContent(restore=false){freezeDeck();resetDeckPaintCache();if(pendingContent&&!deckDrag){applyContent(pendingContent);pendingContent=null;pendingResumeRefresh=false}const route=location.hash.slice(1)||'today';Content.ensure(route);const parts=route.split('/');const kind=shelfKindForRoute(route),isShelf=!!kind;document.documentElement.classList.toggle('navigation-locked',isShelf||route==='collections');document.body.classList.toggle('deck-view',isShelf);document.body.classList.toggle('collections-view',route==='collections');document.body.classList.toggle('news-reading',['story','tool'].includes(parts[0]));if(isShelf){selectShelf(kind,NewsDates.route(route));returnRoute=route}const nav=$('#navigation-button');nav.hidden=route==='collections';nav.innerHTML=icon('back');nav.setAttribute('aria-label',isShelf?'Back to collections':'Back to shelf');nav.title=nav.getAttribute('aria-label');$('.brand').textContent='Inspiration';active=['today','tools','saved'].includes(parts[0])?parts[0]:active;$('#main').innerHTML=parts[0]==='news'&&!isShelf?intro('Invalid date','Choose a valid date.')+'<button type="button" data-calendar-open>Choose date</button>':parts[0]==='story'?detail(parts[1],false):parts[0]==='tool'?detail(parts[1],true):route==='collections'?collectionOverview():isShelf?today():list(active);$('#main').classList.remove('page-enter');void $('#main').offsetWidth;if(!document.body.classList.contains('collection-transition-active'))$('#main').classList.add('page-enter');if(isShelf)paintDeck();else stopDeck();if(!navigator.onLine&&!isShelf)$('#main').insertAdjacentHTML('afterbegin','<div class="offline" role="status">Offline · Reading saved content</div>');requestAnimationFrame(()=>{window.scrollTo(0,restore?positions[route]||0:0);if(parts.length>1)$('#main').focus({preventScroll:true})});}
+function renderContent(restore=false){freezeDeck();resetDeckPaintCache();if(pendingContent&&!deckDrag){applyContent(pendingContent);pendingContent=null;pendingResumeRefresh=false}const route=location.hash.slice(1)||'today';Content.ensure(route);const parts=route.split('/');const kind=shelfKindForRoute(route),isShelf=!!kind;document.documentElement.classList.toggle('navigation-locked',isShelf||route==='collections');document.body.classList.toggle('deck-view',isShelf);document.body.classList.toggle('collections-view',route==='collections');document.body.classList.toggle('news-reading',['story','tool'].includes(parts[0]));if(isShelf){selectShelf(kind,NewsDates.route(route));returnRoute=route}const nav=$('#navigation-button');nav.hidden=route==='collections';nav.innerHTML=icon('back');nav.setAttribute('aria-label',isShelf?'Back to collections':'Back to shelf');nav.title=nav.getAttribute('aria-label');$('.brand').textContent='Inspiration';active=['today','tools','saved'].includes(parts[0])?parts[0]:active;$('#main').innerHTML=parts[0]==='news'&&!isShelf?intro('Invalid date','Choose a valid date.')+'<button type="button" data-calendar-open>Choose date</button>':parts[0]==='story'?detail(parts[1],false):parts[0]==='tool'?detail(parts[1],true):route==='collections'?collectionOverview():isShelf?today():list(active);if(parts[0]==='story')void refreshBlogReading($('#main'),currentReadingItem());$('#main').classList.remove('page-enter');void $('#main').offsetWidth;if(!document.body.classList.contains('collection-transition-active'))$('#main').classList.add('page-enter');if(isShelf)paintDeck();else stopDeck();if(!navigator.onLine&&!isShelf)$('#main').insertAdjacentHTML('afterbegin','<div class="offline" role="status">Offline · Reading saved content</div>');requestAnimationFrame(()=>{window.scrollTo(0,restore?positions[route]||0:0);if(parts.length>1)$('#main').focus({preventScroll:true})});}
 let renderedRoute=null,routeTransition=null,newsLaunch=null;
 function cancelNewsLaunch(){newsLaunch?.motion.finish()}
 function render(restore=false){
