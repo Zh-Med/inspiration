@@ -380,6 +380,9 @@ document.addEventListener('content-storage-warning',()=>toast('Low storage. Some
 window.addEventListener('online',retryVisibleBlog);
 window.addEventListener('pageshow',retryVisibleBlog);
 document.addEventListener('visibilitychange',retryVisibleBlog);
+// A Worker publication can arrive while the static Pages snapshot stays unchanged.
+// Only recheck visible, unresolved blog slots. This GET never generates a summary.
+window.setInterval?.(retryVisibleBlog,60000);
 function contentRefreshBusy(){return newsLaunch||routeTransition||deckDrag||deckFrame||deckWheelTimer}
 function flushResumedContent(){
  clearTimeout(contentRefreshTimer);contentRefreshTimer=0;

@@ -50,12 +50,12 @@
 **Bloggers 英文摘要**　[详情与 Vision](../app/app.js) 仅显示由全文生成的英文 Summary。点击标题下的来源可打开原站。没有全文摘要时显示状态。任何节选、标题、来源简介或旧版短读都不能填入 Summary。
 
 1. [工作流](../.github/workflows/bloggers.yml) 在北京时间 08:45、16:45 检查 Worker。只有账户持有人在 Worker 启用 `SUMMARY_ENABLED=auto-blog`、此前已有成功试跑、价格与日月预算检查通过才可定时处理。手动选择 `audit` 可只读检查全文、已有版本和预计调用次数，不请求推理。选择 `auto` 会在条件满足时发送公开原文并付费。
-2. [任务脚本](../scripts/blogger_job.py) 按清单 ID 访问批准域名，调用[抓取脚本](../scripts/fetch_article.py)提取编号正文。遇到登录、验证、订阅限制或无法确认全文时跳过。只把 `ready` 和 `scope=full` 的结果交给[总结脚本](../scripts/summarize.py)。相同正文和规则命中缓存则跳过。短文一次，长文每组一次再综合一次，剩余额度不足则顺延。完整覆盖、引用范围和数字校验通过后才发布。分组确认不等于逐句事实核验。
+2. [任务脚本](../scripts/blogger_job.py) 按清单 ID 访问批准域名，调用[抓取脚本](../scripts/fetch_article.py)提取编号正文。遇到登录、验证、订阅限制或无法确认全文时跳过。只把 `ready` 和 `scope=full` 的结果交给[总结脚本](../scripts/summarize.py)。相同正文和规则命中缓存则跳过。短文一次，长文每组一次再综合一次，剩余额度不足则顺延。若某篇在处理中提前失败，重新读取 Worker 的日月剩余预约数，以本批处理该篇之前的剩余量为上限。查询异常时保守扣除整篇估计值，服务暂停或预算字段无效时不再安排新的付费步骤。日志的 requiredCalls 是计划值，remainingCalls 是本批剩余额度，budgetSource 表示失败后的额度依据。完整覆盖、引用范围和数字校验通过后才发布。分组确认不等于逐句事实核验。
 3. [公开构建](../scripts/build-pages.mjs) 用只读 GET 按 ID 取已发布摘要，向 `data/content.json` 和单篇 JSON 写入 `fullSummary` 白名单字段。[客户端](../app/summary-client.js) 优先读取已验证的静态快照和缓存，打开文章再按 ID 查询新结果。两处共用 ID、原站地址、模型规则、时间、全文范围、指纹格式、覆盖数与引用范围检查。正文指纹由 Python 在原文端计算，静态站无法自行检测无日期的原文修订。正文和中间稿不进入站点或日志。
 4. `build-info.json` 中 `bloggerFullSummaries` 和 `bloggerMissingSummaries` 分别统计已有和缺少全文摘要的篇数，`bloggerLookupFailures` 是查询失败或结果不合格的篇数。缺少摘要时公开构建会发出警告。构建和打开文章都不调用模型。
 5. Worker v9 支持手动 `diagnose`。在 check-blog 或 auto-blog 下，只读核对当前清单各篇的处理版本、失败步骤和预计重试次数。旧版 invalid-output 的细分原因无法恢复。普通 auto 跳过同版已拒绝步骤，其他文章继续。凭据、余额、限流和存储等服务故障仍会阻止后续付费处理。
 6. 在 auto-blog 下，手动选择 `retry` 并填写诊断中已拒绝的 article_id。只处理该篇，每个失败步骤最多额外付费一次，成功步骤尽量复用，后续未完成步骤正常计费。版本不同、无失败记录或额度不足时不会开始新的重试。线上 Worker 需要账户持有人单独升级，GitHub Pages 发布不会改变 Worker。
-7. 阅读页与打开的 Vision 在重连、返回前台时重查未显示的结果。无记录和单篇输出被拒分开提示，不用网络错误推断生成状态。
+7. 阅读页与打开的 Vision 在重连、返回前台时重查未显示的结果。停留在前台且联网时，每分钟按当前文章 ID 重查缺失的摘要，显示成功后停止轮询。Cloudflare 不主动推送，静态站的快照可能落后于按 ID 查询的实时结果。无记录和单篇输出被拒分开提示，不用网络错误推断生成状态。
 8. v10 允许单独手动选择 `compact`。仅当同版最终步骤在普通重试后仍因长度被拒，且前置步骤已保存时可用。先查 `diagnose` 的 `manualCompactCalls` 是否为 1，再填写该篇 article_id。最多新增一次付费综合，目标 80–100 词。常规生成目标 120–140 词。保留 200 词、1600 个 UTF-16 代码单元及原有覆盖、引用与数字校验。不会截断原文或摘要。定时任务、普通 auto 和 retry 均不会启动 compact。
 
 栏目限额见 [配置](../server/config.mjs)、[推荐批次](../server/editorial.mjs)和 [TLDR 采集](../server/tldr.mjs)。官方事件的优先排序只用于内容展示。

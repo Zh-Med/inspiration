@@ -166,14 +166,27 @@ def plan(article):
 
 
 def capacity(health):
-    if (health.get('codeVersion') not in (8, 9, 10) or health.get('generation', {}).get('mode') != 'auto'
+    if (not isinstance(health, dict) or not isinstance(health.get('generation'), dict)
+            or health.get('codeVersion') not in (8, 9, 10) or health['generation'].get('mode') != 'auto'
             or health.get('enabled') is not True or health.get('priceReviewRequired') is not False):
         return 0
     budget = health.get('budget', {})
     keys = ('dailyLimit', 'daily', 'monthlyLimit', 'monthly')
-    if not all(type(budget.get(k)) is int and budget[k] >= 0 for k in keys):
+    if not isinstance(budget, dict) or not all(type(budget.get(k)) is int and budget[k] >= 0 for k in keys):
         return 0
     return max(0, min(10, budget['dailyLimit'] - budget['daily'], budget['monthlyLimit'] - budget['monthly']))
+
+
+def remaining_after_failure(public, remaining, planned, detail):
+    # A rejected chunk stops the article before later steps reserve anything.
+    # Only the Worker knows which requests were cached and which were charged.
+    try:
+        available = capacity(public(HOST, '/health'))
+    except (Stopped, OSError, http.client.HTTPException, ValueError):
+        detail['budgetSource'] = 'conservative'
+        return max(0, remaining - planned)
+    detail['budgetSource'] = 'worker'
+    return min(remaining, available)
 
 
 def handle_article(article, mode, count, calls, remaining, post, check, recovery, detail, report):
@@ -274,10 +287,12 @@ def run(mode, *, feed=shelf, post=send, get=fetch_article.get_page, public=https
                 else:
                     status, calls = handle_article(article, mode, count, calls, remaining, post, check,
                                                    recovery, detail, report)
-                    if mode == 'auto' and status in ('published', 'article_failed', 'rejected'):
-                        # A rejection found before generation has zero planned calls.
-                        # After a live failure, conservatively budget the entire plan.
-                        remaining -= calls
+                    if mode == 'auto':
+                        if status == 'published':
+                            remaining -= calls
+                        elif calls and status in ('article_failed', 'rejected'):
+                            remaining = remaining_after_failure(public, remaining, calls, detail)
+                        detail['remainingCalls'] = remaining
         if record:
             seen.add(record['id'])
         if report:

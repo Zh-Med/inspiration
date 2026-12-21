@@ -74,7 +74,8 @@ test('reconnection updates detail and open Vision in place, keeps valid text and
  const main=panel(),vision=panel(),els={'#main':main,'#reading-result':vision,'#provider-button':{getAttribute:()=>'true'}};
  const client={cached:()=>null,lookup:async()=>{throw Error('unreachable')}};
  const on=(event,f)=>events[event]=f;
- const ctx={window:{SummaryClient:client,navigator:{onLine:false},addEventListener:on},
+ const ctx={window:{SummaryClient:client,navigator:{onLine:false},addEventListener:on,
+  setInterval:(fn,ms)=>{assert.equal(ms,60000);events.tick=fn}},
   document:{hidden:false,addEventListener:on},location:{hash:'#story/'+item.id},currentReadingItem:()=>item,
   esc:s=>s,$:s=>els[s]};
  const refresh=vm.runInNewContext(app.slice(app.indexOf('function blogSummary('),app.indexOf('function dateText'))+
@@ -94,9 +95,16 @@ test('reconnection updates detail and open Vision in place, keeps valid text and
   events.pageshow();await settle();
   assert.match(main.slot.innerHTML,pattern);
  }
- client.lookup=async()=>({scope:'full',summary:'English full-text result.'});
+ client.lookup=async()=>undefined;
  events.visibilitychange();await settle();
+ let reads=0;
+ client.lookup=async()=>{reads++;return {scope:'full',summary:'English full-text result.'}};
+ ctx.document.hidden=true;
+ events.tick();await settle();assert.equal(reads,0);
+ ctx.document.hidden=false;
+ events.tick();await settle();assert.equal(reads,2);
  for(const surface of [main,vision])assert.match(surface.slot.innerHTML,/<h2>Summary<\/h2><p>English/);
+ events.tick();await settle();assert.equal(reads,2);
  client.lookup=async()=>{throw Error('late')};
  events.online();await settle();
  assert.match(main.slot.innerHTML,/English/);
