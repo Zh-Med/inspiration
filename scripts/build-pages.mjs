@@ -63,6 +63,8 @@ export async function buildPages({dir=dataDir,out=resolve('dist'),publicBuild=fa
  const report={builtAt:new Date().toISOString(),contentUpdatedAt:state.updatedAt,stories:view.stories.length,tools:view.tools.length,bloggerItems:view.bloggers?.items.length||0,tldrDate:tldr?.date??null,tldrStatus:tldr?.status??null,tldrItems:tldr?.items.length??0,issues:Object.keys(view.digests).length,status:view.status,summaryServiceConfigured:true,summaryServiceVerified:false};
  report.bloggerFullSummaries=blogs.filter(p=>p.fullSummary).length;
  report.bloggerMissingSummaries=blogs.length-report.bloggerFullSummaries;
+ report.bloggerFeedPreviews=blogs.filter(p=>!p.fullSummary&&p.readingHint).length;
+ report.bloggerTitleOnly=blogs.filter(p=>!p.fullSummary&&!p.readingHint&&!p.originalBlocks?.length).length;
  report.bloggerLookupFailures=failed;
  await writeFile(join(root,'build-info.json'),JSON.stringify(report,null,2)+'\n');return report;
 }

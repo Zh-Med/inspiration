@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import {bloggerSources} from '../server/config.mjs';
 import {bloggerPost,bloggerCoverage} from '../server/bloggers.mjs';
 import {collect,parseFeed} from '../server/pipeline.mjs';
-import {readState} from '../server/store.mjs';
+import {readState,writeState} from '../server/store.mjs';
 import {contentView,createApi} from '../server/api.mjs';
 import {buildPages} from '../scripts/build-pages.mjs';
 
@@ -24,6 +24,8 @@ test('fifteen distinct blog feeds, Atom dates, unsafe URLs, and explicit subscri
  const [atom]=await parseFeed('<feed><entry><title>A &amp;amp; B</title><published>2026-12-12T23:59:59Z</published><link href="https://author.example/post"/><summary>&lt;b&gt;hello&lt;/b&gt;</summary></entry></feed>','bloggers');
  const item=bloggerPost(atom,feed,now);
  assert.equal(item.summary,undefined);assert.equal(item.title,'A & B');
+ const [short]=await parseFeed('<feed><entry><summary>A complete short post must stay private.</summary></entry></feed>','bloggers');
+ assert.ok(!short.readingHint);
  for(const url of ['https://other.example/post','https://author.example@other.example','javascript:alert(1)'])assert.equal(bloggerPost({...atom,url},feed,now),null);
  const [paid]=await parseFeed(rss(post(1).replace('</item>','<encoded>For paid subscribers only.</encoded></item>')),'bloggers');
  assert.equal(bloggerPost(paid,feed,now),null);
@@ -56,10 +58,15 @@ test('rolling ten survive failures and empty feeds, rotate at Beijing 08:00, and
  assert.equal(Object.keys(state.events).length,0);
  assert.equal(contentView(state,now).stories.length,0);
  await collect({...opts,now:'2026-12-13T23:59:59.000Z'});assert.equal(calls,1);
+ // A pre-upgrade shelf gets one chance to collect hints on the same day.
+ delete state.bloggers.hintVersion;
+ await writeState(state,dir);
+ await collect(opts);await collect(opts);
+ assert.equal(calls,2);
  const next={...opts,now:'2026-12-14T00:00:00.000Z'};
  body=rss(post(0)+post(1));
  const rotated=await collect(next);assert.equal(rotated.bloggers.added,1);
- assert.equal(calls,2);
+ assert.equal(calls,3);
  const after=(await readState(dir)).bloggers;
  assert.equal(after.items[0].title,'Post 0');assert.equal(after.items.length,10);
  assert.equal(after.items[1].firstSeenAt,now);
@@ -154,7 +161,7 @@ test('the reader keeps full publisher paragraphs and safe links without renderin
  assert.doesNotMatch(output,/<script|<img|javascript:|alert\(1\)/);
  assert.doesNotMatch(render({...teaser,summary:'old blurb'}),/old blurb|Source excerpt/);
  assert.doesNotMatch(render(teaser),/Read on Author|<a /);
- assert.match(render(teaser),/Loading English summary/);
+ assert.match(render(teaser),/Reading guide[\s\S]*Title only/);
  const out=join(dir,'site');await buildPages({dir,out});
  const exported=JSON.parse(await readFile(join(out,'data/items/'+item.id+'.json'),'utf8'));
  assert.deepEqual(exported.originalBlocks,item.originalBlocks);
@@ -225,10 +232,55 @@ test('only a full-text summary may appear under Summary, even with old descripti
  await refreshBlogReading(container,item);
  assert.match(slot.innerHTML,/<h2>Summary<\/h2>.*Fresh text &amp; findings/);
  window.SummaryClient.lookup=async()=>{throw Error('offline')};
- await refreshBlogReading(container,item);assert.doesNotMatch(slot.innerHTML,/Old brief|Old blurb|Unverified/);
- await refreshBlogReading(container,item);assert.match(slot.innerHTML,/Could not load/);
+ await refreshBlogReading(container,item);assert.match(slot.innerHTML,/Fresh text/);
+ slot.dataset.blogState='loading';
+ await refreshBlogReading(container,item);
+ assert.doesNotMatch(slot.innerHTML,/Old brief|Old blurb|Unverified|Could not load/);
+ assert.match(slot.innerHTML,/Reading guide[\s\S]*hardware[\s\S]*Summary service unavailable/);
  window.SummaryClient.lookup=async()=>undefined;
  await refreshBlogReading(container,item);assert.match(slot.innerHTML,/No full-text summary/);
  window.SummaryClient.lookup=async()=>{location.hash='#story/other';return {summary:'Late result'}};
  await refreshBlogReading(container,item);assert.doesNotMatch(slot.innerHTML,/Late result/);
+});
+
+test('public reading guides use a short publisher description or headings and never republish the post',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'inspiration-guide-')),out=join(dir,'site');
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const deck='Do longer tasks predict success in daily work?';
+ const article=(i,description,body)=>post(i).replace('Original '+i,'<![CDATA['+description+']]>')
+  .replace('</item>','<encoded><![CDATA['+body+']]></encoded></item>');
+ const privateBody='<p>Private paragraph.</p>'.repeat(40);
+ const headings='<h2>Where time goes</h2><h3>Cache and memory</h3><h2>Extra heading</h2>';
+ const body=rss(article(1,'<em>'+deck+'</em>',privateBody)+
+  article(2,'Subscribe to get more posts by email',privateBody+'<aside><h2>Private sidebar</h2></aside>'+headings)+
+  article(3,'<script>Private script</script>',privateBody)+article(4,'A truncated description that ends…',privateBody)+
+  article(5,'This is much too long. '.repeat(50),'<form><h2>Private heading</h2></form>'));
+ const opts={dir,now,scope:'bloggers',publicBuild:true,request:async()=>({body}),
+  feedConfig:[],searchConfig:[],enrich:false,bloggerConfig:[feed]};
+ await collect(opts);
+ const {items}= (await readState(dir)).bloggers;
+ assert.deepEqual(items[0].readingHint,{kind:'description',text:deck});
+ assert.deepEqual(items[1].readingHint,{kind:'headings',text:'Where time goes · Cache and memory'});
+ assert.equal(items[0].evidence,'feed-preview');
+ assert.ok(items.slice(2).every(p=>!p.readingHint&&p.evidence==='title-only'));
+ assert.doesNotMatch(JSON.stringify(items),/Private|Extra heading|Subscribe|truncated/);
+ const report=await buildPages({dir,out,publicBuild:true,readSummary:async()=>{throw Error('timeout')}});
+ assert.equal(report.bloggerLookupFailures,5);assert.equal(report.bloggerFeedPreviews,2);assert.equal(report.bloggerTitleOnly,3);
+ const content=JSON.parse(await readFile(join(out,'data/content.json')));
+ assert.deepEqual(content.bloggers.items,items);
+ const single=JSON.parse(await readFile(join(out,'data/items/'+items[0].id+'.json')));
+ assert.deepEqual(single,items[0]);
+ const code=await readFile('app/app.js','utf8');
+ const render=vm.runInNewContext(code.slice(code.indexOf('const esc='),code.indexOf('const storagePrefix='))+
+  code.slice(code.indexOf('function blogSummary('),code.indexOf('function blogReading('))+';blogSummary');
+ const html=render(single,null,'error');
+ assert.ok(html.includes(deck));assert.doesNotMatch(html,/Could not load|<h2>Summary/);
+ assert.match(render(items[1],null,'empty'),/Section titles/);
+ assert.doesNotMatch(render({...single,readingHint:{kind:'description',text:'<img onerror=attack>'}},null,'empty'),/<img/);
+ assert.doesNotMatch(render(single,{scope:'full',summary:'Verified result'},'ready'),/Reading guide|longer tasks/);
+ const later='2026-12-13T02:05:00.000Z';
+ await collect({...opts,now:later,request:async()=>({body:body.replace(deck,'A second question about the same experiment.')})});
+ const changed=(await readState(dir)).bloggers;
+ assert.equal(changed.updatedAt,later);assert.equal(changed.items[0].id,single.id);
+ assert.match(changed.items[0].readingHint.text,/second question/);
 });

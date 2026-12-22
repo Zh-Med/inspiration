@@ -233,15 +233,45 @@ const evidenceLabels={'official-claim':'Official claim · Not independently veri
 function safeLink(url,label,showIcon=true){try{const u=new URL(url);if(u.protocol!=='https:'||u.username||u.password)return '';return `<a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}${showIcon?' '+icon('external'):''}</a>`}catch{return ''}}
 function blogSummary(t,record,state){
  if(record?.scope==='full'&&record.summary)return `<h2>Summary</h2><p>${esc(record.summary)}</p>`;
- if(t.originalBlocks?.length)return '';
- return '<p>'+({
-  loading:'Loading English summary…',
-  empty:'No full-text summary has been published for this post yet.',
-  rejected:'The summary did not pass validation and was not published.',
-  invalid:'The available summary could not be verified for this version of the post.',
-  offline:'Offline. The summary will refresh when you reconnect.',
-  error:'Could not load the summary from the service.'
- })[state]+'</p>';
+ const hint=t.readingHint;
+ const text=['description','headings'].includes(hint?.kind)&&typeof hint.text==='string'&&hint.text.length<=180?hint.text:'';
+ const label=text?(hint.kind==='description'?'From the feed':'Section titles'):'Title only';
+ const status={
+  loading:'Checking for a summary…',
+  empty:'No full-text summary yet',
+  rejected:'Summary did not pass validation',
+  invalid:'Summary could not be verified',
+  offline:'Offline',
+  error:'Summary service unavailable'
+ }[state];
+ return `<h2>Reading guide</h2><p>${esc(blogReadingAngle(t.title,text))}</p>
+  ${text?`<p class="blog-hint">${label} · ${esc(text)}</p>`:''}
+  <small class="blog-status">${text?'':label+' · '}${status}</small>`;
+}
+// Reading questions, never claims about what the author found. Older saved posts
+// can use the same guide without a second network request or a feed description.
+function blogReadingAngle(title,hint){
+ const angles=[
+  [/\bHugging Face\b.*\bdownloads?\b/i,'If you use Hugging Face rankings to pick a model, read this before treating a download as a new user. Could repeat downloads or automated jobs change which models look popular?'],
+  [/\b(?:teach|teaching)\b.*\bdata visuali[sz]ation\b/i,'Read this if you design assignments for data science students. When AI can write the plotting code, how would you test whether a student chose the right chart and interpreted it well?'],
+  [/\b(downloads?|adoption metrics?|star counts?)\b/i,'Read this if you use popularity to choose a model or tool. Look for what gets counted, whether repeat downloads inflate the total, and what would show continued use.'],
+  [/\b(data visuali[sz]ation|dataviz)\b/i,'Read this if you design charts for other people. Look for examples where a change of scale, layout or encoding changes what a reader notices.'],
+  [/\b(3D model(?:ing|ling)?|video creation|video generation|animation)\b/i,'If you make videos or 3D scenes, look for examples you could reproduce. Check how much of the final result came from the model and how much editing it took.'],
+  [/\b(image generation|generate images|text[- ]to[- ]image|image models?)\b/i,'Read this if you want more control over the look of generated images. Compare the prompts with the results and check whether the style holds up across different subjects.'],
+  [/\b(SoC|chiplets?|CPU|GPU|cache lines?|memory bandwidth)\b/i,'Read this if you want to understand where a chip loses time moving data. Look for measurements of latency or bandwidth that might explain a slowdown in your own workload.'],
+  [/\b(AI progress|benchmarks?|task horizons?|longer[- ]horizon)\b/i,'Worth reading if you use benchmark gains to predict what AI can do at work. Check which tasks improved, which stayed difficult, and how the authors measured success.'],
+  [/\b(roundup|round[- ]up|open artifacts|weekly digest)\b/i,'Skim this to find releases worth trying. Pick one that fits your work and check its original release notes for access, hardware requirements and examples.'],
+  [/\b(open science|guardrails?|regulation|AI safety)\b/i,'Read this if you follow AI policy. Look for the specific rule at issue, who would change their behavior, and what evidence could test the predicted effects.'],
+  [/\b(firmware|flashing|Raspberry Pi|teardown|battery|SDR)\b/i,'Open this if you work with the hardware in the title. Check the exact revision, tools and test results before deciding whether the project is worth trying.'],
+  [/\b(advice|mentoring|career|beginners?)\b/i,'Useful if you are choosing a next step in this field. Look for a concrete example you could try this week and check what experience or resources it assumes.'],
+  [/\b(agents?|workflows?|skills?|databases?|SQLite|APIs?)\b/i,'Read this if you want to try the tool in your own workflow. Look for a worked example that shows the inputs, the output and where you still need to check the result.'],
+  [/\b(LLMs?|AI|GPT|Claude|Gemini|DeepSeek|models?)\b/i,'Worth opening if this could change how you use AI. Look for a task like yours, the baseline for comparison and a case where the approach failed.'],
+  [/^(how to|building|making|using|getting started)\b/i,'Read this if you plan to try the technique yourself. Check the prerequisites and the finished example first to see whether the steps fit your setup.']
+ ];
+ const match=angles.find(([pattern])=>pattern.test(title||'')||pattern.test(hint));
+ if(match)return match[1];
+ if(title?.endsWith('?'))return 'Open this if the question affects a decision you face. Look for the author’s answer and the example that best tests it before reading the whole argument.';
+ return 'Skim the opening if this topic is on your reading list. A first-hand example, a comparison or a source you can check is a reason to keep reading.';
 }
 function blogReading(t,record){
  const blocks=t.originalBlocks||[];
@@ -254,7 +284,7 @@ function blogReading(t,record){
   return `<p>${text}</p>`;
  }).join('');
  return `<section class="news-summary blog-text" lang="en" aria-label="Blog post">
-  <div data-blog-summary="${esc(t.id)}" aria-live="polite">${blogSummary(t,record,'loading')}</div>${body}</section>`;
+  <div data-blog-summary="${esc(t.id)}" data-blog-state="${record?'ready':'loading'}" aria-live="polite">${blogSummary(t,record,'loading')}</div>${body}</section>`;
 }
 async function refreshBlogReading(container,item){
  const slot=container.querySelector('[data-blog-summary]');
@@ -270,7 +300,7 @@ async function refreshBlogReading(container,item){
  // A late response must never replace another article, or reset the reading position.
  if(!slot.isConnected||location.hash!==route||currentReadingItem()?.id!==item.id)return;
  // A cached link-only page may have received a verified snapshot while this request was pending.
- if(!record&&slot.querySelector('h2'))return;
+ if(!record&&slot.dataset.blogState==='ready')return;
  slot.dataset.blogState=record?'ready':state;
  const html=blogSummary(item,record,state);
  if(slot.innerHTML!==html)slot.innerHTML=html;
@@ -282,7 +312,7 @@ function retryVisibleBlog(){
  if($('#provider-button')?.getAttribute('aria-expanded')==='true')panels.push($('#reading-result'));
  for(const panel of panels){
   const slot=panel?.querySelector('[data-blog-summary]');
-  if(slot?.dataset.blogState&&slot.dataset.blogState!=='ready'&&!slot.querySelector('h2'))
+  if(slot?.dataset.blogState&&!['ready','loading'].includes(slot.dataset.blogState))
    void refreshBlogReading(panel,item);
  }
 }
@@ -397,11 +427,17 @@ document.addEventListener('content-update',e=>{
   const item=currentReadingItem();
   const fresh=data.bloggers?.items?.find(p=>p.id===item?.id);
   if(fresh&&item&&fresh.url===item.url&&fresh.title===item.title&&
-     fresh.fullSummary&&!item.fullSummary){
-   // Fill the empty summary in place. The rest of the shelf still waits until the reader leaves.
-   const slot=$('#main [data-blog-summary]');
+     fresh.sourceUpdatedAt===item.sourceUpdatedAt&&(fresh.fullSummary||fresh.readingHint)){
+   // Update only the reading slots. Keep the shelf and scroll position stable.
    const record=window.SummaryClient?.cached(fresh);
-   if(record&&slot?.dataset.blogSummary===item.id&&!slot.querySelector('h2'))slot.innerHTML=blogSummary(fresh,record,'empty');
+   if(fresh.readingHint)item.readingHint=fresh.readingHint;
+   if(record)item.fullSummary=record;
+   for(const selector of ['#main [data-blog-summary]','#reading-result [data-blog-summary]']){
+    const slot=$(selector);
+    if(slot?.dataset?.blogSummary!==item.id||slot.dataset.blogState==='ready')continue;
+    if(record)slot.dataset.blogState='ready';
+    if(record||fresh.readingHint)slot.innerHTML=blogSummary(item,record,slot.dataset.blogState||'loading');
+   }
   }
  }
  if(resumed&&data.updatedAt===contentUpdatedAt&&data.status===contentStatus&&!(route==='today'&&shelfDate!==NewsDates.today()))return;

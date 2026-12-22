@@ -13,7 +13,7 @@ KINDS = {'li': 'bullet', 'pre': 'code', 'blockquote': 'quote',
 BLOCK = set(KINDS) | set('p div section ul ol tr figure figcaption table'.split())
 GATE = re.compile(r'paid subscribers only|this post is for (?:paying |paid )?subscribers|'
                   r'keep reading with (?:a |the )?(?:\d+-day )?(?:free )?trial|'
-                  r'(?:subscribe|sign in|log in|login) to (?:read|continue|unlock|view)|'
+                  r'(?:subscribe|sign in|log in|login|enter your email) to (?:read|continue|unlock|view|keep reading)\b|'
                   r'verify (?:that )?you are human|just a moment\.\.\.|access denied|'
                   r'too many requests|checking your browser|enable javascript and cookies', re.I)
 TEASER = re.compile(r'\b(?:read more|continue reading|read (?:the )?full (?:article|post)|'
@@ -53,6 +53,17 @@ def published(value):
 
 def clean(text):
     return ' '.join(text.split())
+
+
+def newsletter_form(node):
+    """Only optional email signups. A continuation prompt still blocks extraction."""
+    if node.tag != 'form':
+        return False
+    fields = {n.get('type', '').lower() for n in node.iter('input')}
+    text = clean(' '.join(node.itertext()))
+    return ('email' in fields and 'password' not in fields
+            and re.search(r'\b(?:newsletter|updates|new posts|inbox)\b', text, re.I)
+            and not GATE.search(text))
 
 
 class Document(HTMLParser):
@@ -102,13 +113,18 @@ class Document(HTMLParser):
 
     def restricted(self):
         visible = []
+        optional = set()
         for n in self.root.iter():
-            if re.search(r'\b(?:paywall|captcha|cf-challenge|challenge-form|g-recaptcha)\b',
-                         n.get('class', '') + ' ' + n.get('id', ''), re.I):
+            marker = n.get('class', '') + ' ' + n.get('id', '')
+            if re.search(r'\b(?:paywall|cf-challenge|challenge-form)\b', marker, re.I):
                 return True
-            if n.tag == 'input' and n.get('type') == 'password':
+            if n.tag == 'input' and n.get('type', '').lower() == 'password':
                 return True
-            if n.tag not in SKIP:
+            if n not in optional and newsletter_form(n):
+                optional.update(n.iter())
+            if n not in optional and re.search(r'\b(?:captcha|g-recaptcha)\b', marker, re.I):
+                return True
+            if n.tag not in SKIP or n.tag in ('form', 'button'):
                 visible.append(n.text or '')
             visible.append(n.tail or '')
         return bool(GATE.search(clean(' '.join(visible))))

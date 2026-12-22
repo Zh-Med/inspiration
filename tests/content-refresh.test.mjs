@@ -54,21 +54,22 @@ test('resume waits for gestures and transitions to finish, then applies without 
 });
 test('a cached link-only blog gets a verified full-text summary without shifting the shelf or replacing a summary',()=>{
  const h=shelfHarness(),item={id:'blog-test',url:'https://example.org/post',title:'A post'};
- const slot={dataset:{blogSummary:item.id},querySelector:()=>null};
+ const slot={dataset:{blogSummary:item.id,blogState:'empty'},querySelector:()=>({})};
  h.c.location.hash='#story/'+item.id;
  h.c.$=s=>s==='.article'?{}:slot;
  h.c.currentReadingItem=()=>item;h.c.window={SummaryClient:{cached:p=>p.fullSummary}};
  h.c.blogSummary=(p,r)=>r.summary;
  const refresh=()=>h.events['content-update']({refreshReason:'resume',detail:{updatedAt:'new',bloggers:{items:[{...item,fullSummary:{summary:'Current summary'}}]}}});
  refresh();assert.equal(slot.innerHTML,'Current summary');assert.equal(h.rendered(),0);
- slot.querySelector=()=>({});slot.innerHTML='Published summary';
+ assert.equal(slot.dataset.blogState,'ready');slot.innerHTML='Published summary';
  refresh();assert.equal(slot.innerHTML,'Published summary');
 });
 
 test('reconnection updates detail and open Vision in place, keeps valid text and distinguishes failures',async()=>{
- const item={id:'blog-'+'d'.repeat(24),collection:'bloggers'},events={};
+ const item={id:'blog-'+'d'.repeat(24),collection:'bloggers',title:'Can we trust download counts?',
+  readingHint:{kind:'description',text:'Tracking model use over six months.'}},events={};
  const panel=()=>{
-  const slot={isConnected:true,dataset:{blogSummary:item.id},querySelector:()=>null};
+  const slot={isConnected:true,dataset:{blogSummary:item.id},querySelector:()=>({})};
   return {slot,querySelector:()=>slot};
  };
  const main=panel(),vision=panel(),els={'#main':main,'#reading-result':vision,'#provider-button':{getAttribute:()=>'true'}};
@@ -84,6 +85,7 @@ test('reconnection updates detail and open Vision in place, keeps valid text and
  const settle=()=>new Promise(done=>setImmediate(done));
  for(const surface of [main,vision]){
   await refresh(surface,item);
+  assert.match(surface.slot.innerHTML,/Reading guide[\s\S]*repeat downloads[\s\S]*Tracking model use/);
   assert.match(surface.slot.innerHTML,/Offline/);
  }
  ctx.window.navigator.onLine=true;
@@ -94,6 +96,7 @@ test('reconnection updates detail and open Vision in place, keeps valid text and
   client.lookup=async()=>{throw Error(why)};
   events.pageshow();await settle();
   assert.match(main.slot.innerHTML,pattern);
+  assert.match(main.slot.innerHTML,/Tracking model use/);
  }
  client.lookup=async()=>undefined;
  events.visibilitychange();await settle();

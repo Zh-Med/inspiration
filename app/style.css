@@ -230,6 +230,8 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 .blog-bullet::before{content:'•';position:absolute;left:.2em;color:#e3d4b7}
 .news-article .blog-text .blog-bullet+.blog-bullet{margin-top:.55em}
 #reading-result .blog-text{margin-top:0}
+.news-article .blog-text p.blog-hint,#reading-result .blog-text p.blog-hint{font-size:.94em;line-height:1.55;color:#d4d4da;margin-top:1em}
+.blog-status{display:block;color:#b8bac3;font-size:.82rem;line-height:1.5;margin:12px 0 24px}
 .news-byline time{font-variant-numeric:tabular-nums;white-space:nowrap}
 .news-article .news-summary h2{color:#e3d4b7;font-size:1rem;font-weight:500;margin:32px 0 12px;letter-spacing:0}
 .news-article .news-summary p{color:#f2f2f3;font-size:1.0625rem;line-height:1.72;margin:0;max-width:65ch}

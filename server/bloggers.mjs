@@ -33,12 +33,21 @@ async function retryConnection(url){
  return {body:stdout.slice(0,-3)};
 }
 
+// Keep the same small allowlist when rebuilding from historical state.
+function readingHint(hint){
+ const {kind,text}=hint||{};
+ if(!['description','headings'].includes(kind)||typeof text!=='string'||
+    text.length<10||text.length>180||text.split(/\s+/).length>25||
+    /[<>@\u0000-\u001f\ufffd]|https?:\/\//i.test(text))return {evidence:'title-only'};
+ return {readingHint:{kind,text},evidence:'feed-preview'};
+}
+
 export function bloggerPost(row,feed,now){
  const url=canonical(row.url),publishedAt=iso(row.publishedAt),title=plain(row.title,500);
  if(!url||new URL(url).origin!==new URL(feed.url).origin||!title||!publishedAt||publishedAt>now||row.restricted)return null;
  return {id:'blog-'+hash(url),collection:'bloggers',category:'Bloggers',sourceId:feed.id,source:feed.name,
   title,english:title,url,publishedAt,sourceUpdatedAt:iso(row.updatedAt),collectedAt:now,firstSeenAt:now,
-  evidence:'title-only'};
+  ...readingHint(row.readingHint)};
 }
 
 async function readOriginal(post,row,old,source,parse,run){
@@ -84,10 +93,14 @@ export function bloggerCoverage(posts,date,days=30){
  return {days,through:date,articles:counts.reduce((a,b)=>a+b,0),activeDays:days-emptyDates.length,emptyDates,longestGap};
 }
 
-// Public Pages and its history branch carry links until republication is cleared.
+// Public Pages and history retain only link metadata and a bounded publisher hint.
 export function bloggerLinks(shelf){
  if(!shelf)return shelf;
- return {...shelf,items:shelf.items.map(({originalBlocks,textSource,blogBrief,feedDescription,summary,fullSummary,...post})=>({...post,evidence:'title-only'}))};
+ return {...shelf,items:shelf.items.map(({id,collection,category,sourceId,source,title,english,url,
+  publishedAt,sourceUpdatedAt,collectedAt,firstSeenAt,bodyHash,readingHint:hint})=>({
+   id,collection,category,sourceId,source,title,english,url,publishedAt,sourceUpdatedAt,collectedAt,firstSeenAt,
+   ...(bodyHash?{bodyHash}:{}),...readingHint(hint)
+  }))};
 }
 
 export async function collectBloggers({state,run,now,config,source,parse,linksOnly=false}){
@@ -131,9 +144,10 @@ export async function collectBloggers({state,run,now,config,source,parse,linksOn
  const changed=items.length!==previous.items.length||items.some((p,i)=>{
   const old=previous.items[i];
   return p.id!==old?.id||p.title!==old.title||p.publishedAt!==old.publishedAt||
-   p.textSource!==old.textSource||JSON.stringify(p.originalBlocks)!==JSON.stringify(old.originalBlocks);
+   p.textSource!==old.textSource||JSON.stringify(p.readingHint)!==JSON.stringify(old.readingHint)||
+   JSON.stringify(p.originalBlocks)!==JSON.stringify(old.originalBlocks);
  });
- state.bloggers={checkedAt:now,updatedAt:changed?now:previous.updatedAt||null,items};
+ state.bloggers={checkedAt:now,hintVersion:1,updatedAt:changed?now:previous.updatedAt||null,items};
  for(const feed of config){
   const stat=run.sourceCounts[feed.id];
   if(stat)stat.selected=items.filter(p=>p.sourceId===feed.id).length;

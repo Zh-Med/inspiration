@@ -109,7 +109,7 @@ export async function collect({dir=dataDir,request=createFetcher(),now=new Date(
  }
  if(tldrConfig){await collectTldr({state,now,config:tldrConfig,source,parse:parseFeed});const issue=state.tldrIssues?.[latestDue(now)];run.sourceCounts[tldrConfig.id]={date:latestDue(now),selected:issue?.candidates.length||0,accepted:issue?.items.length||0,status:issue?.status||'unavailable'};}
  if(publicBuild&&state.bloggers)state.bloggers=bloggerLinks(state.bloggers);
- if(bloggerConfig.length&&(scope==='bloggers'||!state.bloggers?.checkedAt||latestDue(state.bloggers.checkedAt)!==run.businessDate)){
+ if(bloggerConfig.length&&(scope==='bloggers'||!state.bloggers?.checkedAt||state.bloggers.hintVersion!==1||latestDue(state.bloggers.checkedAt)!==run.businessDate)){
   await collectBloggers({state,run,now,config:bloggerConfig,source,parse:parseFeed,linksOnly:publicBuild});
  }
  const found=new Map();
