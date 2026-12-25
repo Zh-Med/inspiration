@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "mode": "template-only",
+  "templateRoot": "VaultTemplate",
+  "vault": {
+    "name": "Inspiration",
+    "targetInICloudDrive": "Obsidian/Inspiration",
+    "activeRoot": null
+  },
+  "bookmarks": {
+    "news": "01 Library/News",
+    "tools": "01 Library/Skills",
+    "medicine": "01 Library/Medicine",
+    "tldr": "01 Library/TLDR",
+    "bloggers": "01 Library/Bloggers"
+  },
+  "bookmarkNote": {
+    "filename": "{safeTitle} — {shortId}.md",
+    "shortIdLength": 8,
+    "identityField": "articleId",
+    "frontmatterFields": [
+      "schemaVersion", "articleId", "title", "originalUrl", "canonicalUrl",
+      "collection", "source", "author", "publishedAt", "collectedAt",
+      "savedAt", "version", "scope"
+    ],
+    "clipIdentityField": "clipId",
+    "clipOrder": "capture",
+    "includeInPreferenceReview": false,
+    "example": "Bookmark.example.md"
+  },
+  "feedback": {
+    "writeDirectory": "06 Feedback/Events",
+    "values": ["like", "dislike", "neutral"]
+  },
+  "review": {
+    "enabled": false,
+    "timeZone": "Asia/Shanghai",
+    "intervalDays": 14,
+    "proposedLocalTime": "08:00",
+    "firstWindowStart": null,
+    "readDirectory": "06 Feedback/Events",
+    "recursive": false,
+    "filePattern": "vote-*.md",
+    "frontmatterFields": [
+      "schemaVersion", "eventId", "articleId", "matchKey", "collection",
+      "vote", "votedAt", "replaces", "sourceKey",
+      "topics", "topicBasis", "contentKind", "reason", "aiStatus"
+    ],
+    "writeDirectory": "06 Feedback/Reports",
+    "autoApply": false
+  }
+}

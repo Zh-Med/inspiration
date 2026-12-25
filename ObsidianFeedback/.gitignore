@@ -1,0 +1,23 @@
+# Track only reviewed project files and empty directory markers.
+/*
+!/.gitignore
+!/README.md
+!/VAULT.md
+!/REVIEW.md
+!/layout.json
+!/Bookmark.example.md
+!/preview.html
+!/reader.html
+!/VaultTemplate/
+/VaultTemplate/**
+!/VaultTemplate/01 Library/
+!/VaultTemplate/01 Library/News/
+!/VaultTemplate/01 Library/Skills/
+!/VaultTemplate/01 Library/Medicine/
+!/VaultTemplate/01 Library/TLDR/
+!/VaultTemplate/01 Library/Bloggers/
+!/VaultTemplate/01 Library/*/.gitkeep
+!/VaultTemplate/06 Feedback/
+!/VaultTemplate/06 Feedback/Events/
+!/VaultTemplate/06 Feedback/Reports/
+!/VaultTemplate/06 Feedback/*/.gitkeep

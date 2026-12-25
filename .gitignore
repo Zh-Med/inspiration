@@ -8,6 +8,7 @@
 !/scripts/
 !/tests/
 !/docs/
+!/ObsidianFeedback/
 !/.github/
 /app/*
 !/app/*.js

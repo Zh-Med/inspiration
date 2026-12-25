@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src 'self' file: data:; worker-src 'none'; object-src 'none'; form-action 'none'">
+<title>Inspiration · Reading layout sample</title>
+<link rel="stylesheet" href="../app/style.css">
+<style>
+/* Only the action placement is under review. The reading page comes from app.js. */
+html{scrollbar-width:none}
+.feedback{display:flex;align-items:center;gap:3px;flex-shrink:0}
+.clip-action{display:inline-flex;justify-content:center;align-items:center;gap:8px;min-width:44px;min-height:44px;color:#f4efe6;font-size:15px;line-height:1.35;padding:0}
+.clip-action svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.65;fill:none}
+.clip-action[data-kind=dislike] svg{transform:rotate(180deg)}
+.clip-action[aria-pressed=true]{color:#f3d199}
+.clip-action[aria-pressed=true] svg{fill:currentColor}
+.clip-action:focus-visible{outline:2px solid #f3d199;outline-offset:1px}
+[data-layout=A] .news-byline{align-items:center;gap:4px 11px}
+[data-layout=A] .feedback{margin-left:auto;margin-right:-10px}
+[data-layout=A] .skill-byline{align-items:flex-start}
+[data-layout=A] .skill-byline .feedback{margin:0 0 0 -10px}
+[data-layout=B] .skill-heading .clip-action{margin:-3px -10px 0 0}
+[data-layout=B] .feedback{margin:28px 0 0;justify-content:space-evenly;gap:0;border-top:1px solid #ffffff24;padding-top:10px}
+[data-layout=B] .feedback .clip-action{flex:1}
+[data-layout=B] .feedback::before{content:'';height:19px;width:1px;background:#ffffff30;order:1}
+[data-layout=B] .feedback [data-kind=dislike]{order:2}
+[data-layout=C] .feedback{position:fixed;bottom:0;left:0;right:0;margin:auto;max-width:760px;padding:15px calc(max(20px,env(safe-area-inset-right)) + 70px) calc(24px + env(safe-area-inset-bottom)) 10px;background:#050505;z-index:63;border-top:1px solid #ffffff21}
+[data-layout=C] #calendar-button{z-index:64}
+[data-layout=C] .clip-action{flex:1;min-height:49px;flex-direction:column;gap:5px;font-size:12px}
+[data-layout=C] .clip-action svg{width:23px;height:23px}
+[data-layout=C] .news-reading #main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+#toast{bottom:calc(92px + env(safe-area-inset-bottom));z-index:80;pointer-events:none}
+@media(min-width:1025px){[data-layout=C] .feedback{box-shadow:0 -16px 22px 4px #050505}}
+@media(max-width:350px){.feedback{gap:0}[data-layout=A] .news-byline{column-gap:7px}.clip-action{font-size:14px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <header class="masthead">
+    <a href="#collections" class="brand" aria-label="Inspiration home">Inspiration</a>
+    <button class="icon-button" data-action="navigate" aria-label="Back to shelf" id="navigation-button"></button>
+  </header>
+  <main id="main" tabindex="-1"></main>
+</div>
+<button type="button" class="calendar-shortcut" id="calendar-button" aria-label="Choose a news date" aria-haspopup="dialog" aria-expanded="false" aria-controls="news-calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16M8 14h2m4 0h2M8 17h2m4 0h2"/></svg></button>
+<section id="news-calendar" class="news-calendar" popover="auto" role="dialog" aria-labelledby="calendar-month"></section>
+<dialog id="settings"><div class="sheet-head"><h2>Preferences</h2><button class="icon-button" data-action="close" aria-label="Close"></button></div><div id="settings-content"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="../app/news-dates.js"></script>
+<script src="../app/calendar.js"></script>
+<script src="../app/collection-motion.js"></script>
+<script>
+(() => {
+  const layout = new URLSearchParams(location.search).get('layout');
+  document.documentElement.dataset.layout = ['A','B','C'].includes(layout) ? layout : 'A';
+  if (!location.hash) history.replaceState(null,'','#bloggers');
+  // Never open the real store or load a content/summary client in a review frame.
+  const store = new Map();
+  Object.defineProperty(window,'localStorage',{value:{
+    getItem:key=>store.get(key)??null, setItem:(key,value)=>store.set(key,String(value)), removeItem:key=>store.delete(key)
+  }});
+  window.InspirationRuntime = {localPilot:true};
+  const source = 'Example Journal';
+  const base = 'https://example.org/';
+  const blog = (id,title,slug,publishedAt,summary,paragraphs) => ({
+    id, title, english:title, source, collection:'bloggers', publishedAt, url:base+'notes/'+slug,
+    fullSummary:{scope:'full',summary},
+    originalBlocks:[{kind:'heading',parts:['From the essay']},...paragraphs.map(text=>({kind:'paragraph',parts:[text]}))]
+  });
+  const items = [
+    blog('blog-7a29b3c1d46688b421747efa','Notes from a Quiet Week','quiet-week','2026-12-20',
+      'Three entries from a week of keeping notes on questions, public spaces and a recipe.',
+      ['I keep a notebook of questions that took me longer to phrase than to answer.',
+       'A bench in the shade changed the way people used the whole square.',
+       'The most useful line in the recipe was the one that told me what the dough should feel like.']),
+    blog('blog-long','What I learned from reading the same paper twice, six months apart','reading-twice','2026-12-19',
+      'Returning to an old paper with a different question changed which details seemed worth saving. The author compares two sets of notes, down to a sentence that had gone unnoticed the first time.',
+      ['In June, I printed out a paper on how people read maps. I was interested in the pictures. I underlined the name of the typeface and copied a small diagram into my notebook.',
+       'Six months later, I went back looking for the room. Where had people sat? How far away was the map? Could they walk up to it, or did they have to make sense of the street names from their chairs?',
+       'There was a sentence in the methods section that I had skipped in June. The map was projected onto a wall, and the participants were free to stand and move around.',
+       'By December I was helping a friend draw a floor plan for the entrance of a library. Someone had suggested printing it on the wall across from the doors. We took a tape measure to the building.',
+       'It turned out that the queue for the front desk crossed the line of sight. At four in the afternoon you could barely see the wall. A child would have been looking at the backs of coats.',
+       'We printed a small copy of the map and put it on a stand near the door. People could step to one side to read it without losing their place in line.',
+       'When I looked at my notes again, I could tell which question I had been asking on each visit. Both sets of notes were useful. I left them on the same page.']),
+    blog('blog-margin','A sketch in the margin','margin','2026-12-18',
+      'A drawing left in a borrowed book gives the next reader a way to check a difficult passage.',
+      ['Someone had drawn the room in pencil. There was a window on the left and a narrow table across the door.',
+       'I had read that paragraph three times. The sketch made me notice the second door.']),
+    blog('blog-small','A very small index','index','2026-12-17',
+      'A hand-written index grew out of the notes on the last page of a notebook.',
+      ['I wrote down the page numbers of things I kept looking up. By September I had a very good index.'])
+  ];
+  const date = NewsDates.today();
+  const news = {id:'sample-news',title:'A new way to browse a library index',collection:'news',publishedAt:'2026-12-20',source,url:base+'index',summary:'The library has put its index on the wall beside the entrance. Each drawer has a short description and a map of the shelves.'};
+  const medicine = {id:'sample-med',collection:'medicine',source:'Example Journal of Reading',title:'Finding study design details in journal abstracts',publishedAt:'2026-12-20',url:base+'abstract',contentKind:'paper',abstractComplete:true,excerptKind:'abstract',originalAbstract:'Layout sample only. This fictional abstract illustrates the position of study design, methods and outcome labels in a journal record. It contains no medical findings.'};
+  const tool = {id:'sample-tool',collection:'tools',name:'margin-notes',fullName:'example/margin-notes',title:'margin-notes',url:base+'tools',stars:42,forks:5,pushedAt:'2026-12-20',readmeExcerpt:'A tiny file index for plain text notes. This is a fictional example for layout review.'};
+  const tldr = {...news,id:'sample-tldr',collection:'tldr',source:'TLDR',url:base+'roundup',originalUrl:news.url,selectionDate:date,collectedAt:date};
+  for (const entry of [news,medicine,tool,tldr]) entry.english=entry.title;
+  window.Content = {saved:[],ensure(){},snapshot:{
+    status:'ready',updatedAt:date,stories:[news,medicine],tools:[tool],bloggers:{items},
+    digests:{[date]:{updatedAt:date,items:[{eventId:news.id}]}},tldrIssues:{[date]:{date,items:[tldr]}}
+  }};
+  window.SummaryClient = {cached:item=>item.fullSummary,lookup:async item=>item.fullSummary};
+})();
+</script>
+<script src="../app/app.js"></script>
+<script src="../app/scene.js"></script>
+<script>
+(() => {
+  const layout = document.documentElement.dataset.layout;
+  const main = document.querySelector('#main');
+  const notes = new Map();
+  const thumb = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7.5 10v10.5H4A1.5 1.5 0 0 1 2.5 19v-7.5A1.5 1.5 0 0 1 4 10h3.5L12 3.2c.4-.7 1.2-.8 1.8-.3 1.5 1.1 1.7 2.9 1 5.9H20a2 2 0 0 1 1.9 2.5l-1.8 7.4a2.5 2.5 0 0 1-2.4 1.8H7.5"/></svg>';
+  function paint() {
+    document.querySelector('.feedback')?.remove();
+    const article = main.querySelector('.news-article');
+    const item = currentReadingItem();
+    if (!article || !item) return;
+    if (!notes.has(item.id)) notes.set(item.id,{saved:false,vote:null,clips:[]});
+    const note = notes.get(item.id);
+    article.querySelectorAll('[data-save],.clip-action').forEach(button=>button.remove());
+    const group = document.createElement('div');
+    group.className='feedback';
+    group.setAttribute('role','group');
+    group.setAttribute('aria-label',layout==='B'?'Rate article':'Save or rate article');
+    const actions = {};
+    for (const [kind,label] of [['save','Save'],['like','Like'],['dislike','Dislike']]) {
+      const button = actions[kind] = document.createElement('button');
+      button.type='button';
+      button.className='clip-action';
+      button.dataset.kind=kind;
+      button.innerHTML=kind==='save'?icon('bookmark'):thumb;
+      button.setAttribute('aria-label',label);
+      button.title=label;
+      if (layout==='C' || (layout==='B' && kind!=='save')) button.append(label);
+      group.append(button);
+    }
+    if (layout==='A') article.querySelector('.news-byline').append(group);
+    if (layout==='B') {
+      let heading = article.querySelector('.skill-heading');
+      if (!heading) {
+        const title=article.querySelector('h1');
+        heading=document.createElement('div');
+        heading.className='skill-heading';
+        title.replaceWith(heading);
+        heading.append(title);
+      }
+      heading.append(actions.save);
+      article.append(group);
+    }
+    if (layout==='C') document.body.append(group);
+    function refresh() {
+      for (const [kind,button] of Object.entries(actions)) {
+        button.setAttribute('aria-pressed',kind==='save'?note.saved:note.vote===kind);
+      }
+    }
+    function selectedPassage() {
+      const selection = getSelection();
+      if (!selection?.rangeCount || selection.isCollapsed) return '';
+      const block=article.querySelector('.news-summary');
+      return block?.contains(selection.getRangeAt(0).commonAncestorContainer)?selection.toString().trim():'';
+    }
+    let pending = '';
+    actions.save.onpointerdown = ()=>{pending=selectedPassage()};
+    actions.save.onpointercancel = ()=>{pending=''};
+    actions.save.onclick = event=>{
+      const text=(event.detail && pending) || selectedPassage();
+      pending='';
+      if (text) {
+        note.saved=true;
+        note.clips.push(text);
+        getSelection().removeAllRanges();
+        toast('Passage '+note.clips.length+' saved');
+      } else {
+        note.saved=!note.saved;
+        toast(note.saved?'Bookmarked':'Bookmark removed');
+      }
+      refresh();
+    };
+    for (const kind of ['like','dislike']) actions[kind].onclick=()=>{
+      note.vote=note.vote===kind?null:kind;
+      refresh();
+    };
+    refresh();
+  }
+  // app.js replaces the article on navigation. Attach controls only to an open page.
+  new MutationObserver(paint).observe(main,{childList:true});
+  main.addEventListener('click',event=>{
+    if (event.target.closest('a[href^="https:"]')) {event.preventDefault();toast('Sample link · Layout preview')}
+  });
+  paint();
+})();
+</script>
+</body>
+</html>
