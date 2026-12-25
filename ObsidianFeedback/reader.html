@@ -5,36 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050505">
 <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src 'self' file: data:; worker-src 'none'; object-src 'none'; form-action 'none'">
-<title>Inspiration · Reading layout sample</title>
+<title>Inspiration · C · Reading controls</title>
 <link rel="stylesheet" href="../app/style.css">
-<style>
-/* Only the action placement is under review. The reading page comes from app.js. */
-html{scrollbar-width:none}
-.feedback{display:flex;align-items:center;gap:3px;flex-shrink:0}
-.clip-action{display:inline-flex;justify-content:center;align-items:center;gap:8px;min-width:44px;min-height:44px;color:#f4efe6;font-size:15px;line-height:1.35;padding:0}
-.clip-action svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.65;fill:none}
-.clip-action[data-kind=dislike] svg{transform:rotate(180deg)}
-.clip-action[aria-pressed=true]{color:#f3d199}
-.clip-action[aria-pressed=true] svg{fill:currentColor}
-.clip-action:focus-visible{outline:2px solid #f3d199;outline-offset:1px}
-[data-layout=A] .news-byline{align-items:center;gap:4px 11px}
-[data-layout=A] .feedback{margin-left:auto;margin-right:-10px}
-[data-layout=A] .skill-byline{align-items:flex-start}
-[data-layout=A] .skill-byline .feedback{margin:0 0 0 -10px}
-[data-layout=B] .skill-heading .clip-action{margin:-3px -10px 0 0}
-[data-layout=B] .feedback{margin:28px 0 0;justify-content:space-evenly;gap:0;border-top:1px solid #ffffff24;padding-top:10px}
-[data-layout=B] .feedback .clip-action{flex:1}
-[data-layout=B] .feedback::before{content:'';height:19px;width:1px;background:#ffffff30;order:1}
-[data-layout=B] .feedback [data-kind=dislike]{order:2}
-[data-layout=C] .feedback{position:fixed;bottom:0;left:0;right:0;margin:auto;max-width:760px;padding:15px calc(max(20px,env(safe-area-inset-right)) + 70px) calc(24px + env(safe-area-inset-bottom)) 10px;background:#050505;z-index:63;border-top:1px solid #ffffff21}
-[data-layout=C] #calendar-button{z-index:64}
-[data-layout=C] .clip-action{flex:1;min-height:49px;flex-direction:column;gap:5px;font-size:12px}
-[data-layout=C] .clip-action svg{width:23px;height:23px}
-[data-layout=C] .news-reading #main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
-#toast{bottom:calc(92px + env(safe-area-inset-bottom));z-index:80;pointer-events:none}
-@media(min-width:1025px){[data-layout=C] .feedback{box-shadow:0 -16px 22px 4px #050505}}
-@media(max-width:350px){.feedback{gap:0}[data-layout=A] .news-byline{column-gap:7px}.clip-action{font-size:14px}}
-</style>
+<link rel="stylesheet" href="feedback.css">
+<style>html{scrollbar-width:none}</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -54,8 +28,6 @@ html{scrollbar-width:none}
 <script src="../app/collection-motion.js"></script>
 <script>
 (() => {
-  const layout = new URLSearchParams(location.search).get('layout');
-  document.documentElement.dataset.layout = ['A','B','C'].includes(layout) ? layout : 'A';
   if (!location.hash) history.replaceState(null,'','#bloggers');
   // Never open the real store or load a content/summary client in a review frame.
   const store = new Map();
@@ -110,14 +82,24 @@ html{scrollbar-width:none}
 <script src="../app/scene.js"></script>
 <script>
 (() => {
-  const layout = document.documentElement.dataset.layout;
   const main = document.querySelector('#main');
   const notes = new Map();
-  const thumb = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7.5 10v10.5H4A1.5 1.5 0 0 1 2.5 19v-7.5A1.5 1.5 0 0 1 4 10h3.5L12 3.2c.4-.7 1.2-.8 1.8-.3 1.5 1.1 1.7 2.9 1 5.9H20a2 2 0 0 1 1.9 2.5l-1.8 7.4a2.5 2.5 0 0 1-2.4 1.8H7.5"/></svg>';
+  // The comparison opens with three sample states. A normal reader starts neutral.
+  const sampleState = new URLSearchParams(location.search).get('sample');
+  if (['saved','liked'].includes(sampleState)) {
+    for (const item of Content.snapshot.bloggers.items.slice(0,2)) {
+      notes.set(item.id,{saved:true,vote:sampleState==='liked'?'like':null,clips:[]});
+    }
+  }
+  const glyphs = {
+    save:'<path d="M5 5a2.8 2.8 0 0 1 2.8-2.8h8.4A2.8 2.8 0 0 1 19 5v15.3c0 1.18-1.22 1.77-2.13 1.13L12 18l-4.87 3.43C6.22 22.07 5 21.48 5 20.3Z"/>',
+    thumb:'<path d="M2 11.1c0-.88.72-1.6 1.6-1.6H5c.88 0 1.6.72 1.6 1.6v8.5c0 .88-.72 1.6-1.6 1.6H3.6A1.6 1.6 0 0 1 2 19.6zM8 10.1c0-.5.17-.9.51-1.23C10.7 6.7 12.21 4.65 12.67 2.4c.14-.65.51-1 1.15-1 1.79 0 2.92 1.88 2.6 4.28l-.42 3.1h3.46c2.07 0 3.29 1.34 2.98 3.17l-1.36 6.78c-.32 1.68-1.54 2.69-3.35 2.69h-4.61c-1.91 0-3.64-.38-5.12-1.18z"/>'
+  };
   function paint() {
     document.querySelector('.feedback')?.remove();
     const article = main.querySelector('.news-article');
     const item = currentReadingItem();
+    document.body.classList.toggle('has-feedback',Boolean(article && item));
     if (!article || !item) return;
     if (!notes.has(item.id)) notes.set(item.id,{saved:false,vote:null,clips:[]});
     const note = notes.get(item.id);
@@ -125,33 +107,20 @@ html{scrollbar-width:none}
     const group = document.createElement('div');
     group.className='feedback';
     group.setAttribute('role','group');
-    group.setAttribute('aria-label',layout==='B'?'Rate article':'Save or rate article');
+    group.setAttribute('aria-label','Save or rate article');
     const actions = {};
     for (const [kind,label] of [['save','Save'],['like','Like'],['dislike','Dislike']]) {
       const button = actions[kind] = document.createElement('button');
       button.type='button';
       button.className='clip-action';
       button.dataset.kind=kind;
-      button.innerHTML=kind==='save'?icon('bookmark'):thumb;
+      button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24">'+(kind==='save'?glyphs.save:glyphs.thumb)+'</svg>';
       button.setAttribute('aria-label',label);
       button.title=label;
-      if (layout==='C' || (layout==='B' && kind!=='save')) button.append(label);
+      button.append(label);
       group.append(button);
     }
-    if (layout==='A') article.querySelector('.news-byline').append(group);
-    if (layout==='B') {
-      let heading = article.querySelector('.skill-heading');
-      if (!heading) {
-        const title=article.querySelector('h1');
-        heading=document.createElement('div');
-        heading.className='skill-heading';
-        title.replaceWith(heading);
-        heading.append(title);
-      }
-      heading.append(actions.save);
-      article.append(group);
-    }
-    if (layout==='C') document.body.append(group);
+    document.querySelector('#calendar-button').before(group);
     function refresh() {
       for (const [kind,button] of Object.entries(actions)) {
         button.setAttribute('aria-pressed',kind==='save'?note.saved:note.vote===kind);

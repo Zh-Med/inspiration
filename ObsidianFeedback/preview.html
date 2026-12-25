@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Inspiration · 阅读页排版对照</title>
+<title>Inspiration · C 版底部操作栏</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--sand:#f5dcad;--ink:#f3f1ea;--muted:#b3b0a9;--line:#393934;--scale:1}
@@ -49,33 +49,33 @@ footer{padding-top:16px;color:var(--muted);font-size:13px}
 <body>
 <main>
 <nav aria-label="试读内容">
-  <h1>Inspiration<span>阅读页排版对照</span></h1>
+  <h1>Inspiration<span>C 版 · 阅读页底部操作栏</span></h1>
   <div>
     <button data-route="story/blog-7a29b3c1d46688b421747efa" aria-pressed="true">短文</button>
     <button data-route="story/blog-long" aria-pressed="false">长文</button>
     <button data-route="bloggers" aria-pressed="false">从书架打开</button>
   </div>
 </nav>
-<div id="versions" aria-label="切换排版">
-  <button aria-pressed="true">A · 来源同行</button>
-  <button aria-pressed="false">B · 分开放置</button>
-  <button aria-pressed="false">C · 底部固定</button>
+<div id="versions" aria-label="切换试用场景">
+  <button aria-pressed="false">未选择</button>
+  <button aria-pressed="true">已收藏</button>
+  <button aria-pressed="false">收藏并点赞</button>
 </div>
 <div class="layouts">
-  <section class="current" data-version="A">
-    <div class="heading"><h2><b>A</b>来源同行</h2><a target="_blank" rel="noopener">单独看 ↗</a></div>
-    <div class="frame"><iframe title="A · 三个按钮与来源和日期同一行"></iframe></div>
+  <section data-sample="empty">
+    <div class="heading"><h2>未选择</h2><a target="_blank" rel="noopener">单独看 ↗</a></div>
+    <div class="frame"><iframe title="阅读页 · 初始未选择"></iframe></div>
   </section>
-  <section data-version="B">
-    <div class="heading"><h2><b>B</b>标题旁收藏，文末赞踩</h2><a target="_blank" rel="noopener">单独看 ↗</a></div>
-    <div class="frame"><iframe title="B · 标题旁收藏，文末赞踩"></iframe></div>
+  <section class="current" data-sample="saved">
+    <div class="heading"><h2>已收藏</h2><a target="_blank" rel="noopener">单独看 ↗</a></div>
+    <div class="frame"><iframe title="阅读页 · 初始已收藏"></iframe></div>
   </section>
-  <section data-version="C">
-    <div class="heading"><h2><b>C</b>底部固定</h2><a target="_blank" rel="noopener">单独看 ↗</a></div>
-    <div class="frame"><iframe title="C · 阅读时固定在屏幕下方"></iframe></div>
+  <section data-sample="liked">
+    <div class="heading"><h2>收藏并点赞</h2><a target="_blank" rel="noopener">单独看 ↗</a></div>
+    <div class="frame"><iframe title="阅读页 · 初始已收藏并点赞"></iframe></div>
   </section>
 </div>
-<footer><p>选中一句再点书签，可以连续摘录。赞与踩可以切换或撤销。</p><p>模拟文章 · 仅在本页试用，不写入 Obsidian</p></footer>
+<footer><p>上方标注初始状态。选中一句再点书签，可以连续摘录。赞与踩可以切换或撤销。</p><p>模拟文章 · 刷新重置，不写入 Obsidian</p></footer>
 </main>
 <script>
   const layouts = [...document.querySelectorAll('section')];
@@ -89,7 +89,7 @@ footer{padding-top:16px;color:var(--muted);font-size:13px}
   function showRoute(button) {
     for (const option of routes) option.setAttribute('aria-pressed',option===button);
     for (const layout of layouts) {
-      const url = 'reader.html?layout='+layout.dataset.version+'#'+button.dataset.route;
+      const url = 'reader.html?sample='+layout.dataset.sample+'#'+button.dataset.route;
       layout.querySelector('a').href = url;
       layout.querySelector('iframe').src = url;
     }
