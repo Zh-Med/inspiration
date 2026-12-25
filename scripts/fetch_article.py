@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import http.client
 import re
+import ssl
 from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlsplit, urlunsplit
 
 if __package__:
@@ -18,6 +19,10 @@ www.jeffgeerling.com www.dwarkesh.com lucasgerads.com tmy.se filwd.substack.com
 sushmey.substack.com attentionmarkets.substack.com
 """.split())
 LIMIT = 2_000_000
+FEED_LIMIT = 4_000_000
+# Only publishers whose public RSS bodies have been compared with article pages.
+FEED_HOSTS = frozenset(('filwd.substack.com', 'www.oneusefulthing.org', 'www.interconnects.ai',
+                        'chipsandcheese.com', 'www.dwarkesh.com'))
 
 
 def checked(url):
@@ -38,19 +43,26 @@ def canonical(url):
 
 
 class StopFetch(Exception):
-    pass
+    """Only locally defined reasons may reach a hosted job report."""
+    def __init__(self, status, reason=None):
+        super().__init__(status)
+        self.reason = reason
 
 
-def get_page(url):
+def get_page(url, *, feed=False):
     """Bounded GET with no proxy, credentials, cookies, JS or cross-host redirects."""
     host = checked(url).hostname
     if host not in HOSTS:
         raise StopFetch('unapproved_host')
+    if feed and (host not in FEED_HOSTS or url != f'https://{host}/feed'):
+        raise StopFetch('unapproved_feed')
+    types = ('application/rss+xml', 'application/xml', 'text/xml') if feed else ('text/html', 'application/xhtml+xml')
+    limit = FEED_LIMIT if feed else LIMIT
     key = canonical(url)
     for _ in range(4):
         u = checked(url)
         if u.hostname != host or re.search(r'/(?:log-?in|sign-?in|subscribe|challenge)(?:/|$)', u.path, re.I):
-            raise StopFetch('restricted')
+            raise StopFetch('restricted', 'access_redirect')
         if canonical(url) != key:
             raise StopFetch('unverified_redirect')
         conn = http.client.HTTPSConnection(host, timeout=15)
@@ -58,18 +70,26 @@ def get_page(url):
             target = urlunsplit(('', '', u.path or '/', u.query, ''))
             conn.request('GET', target, headers={'User-Agent': 'Inspiration/0.3 (personal read-only research radar)'})
             response = conn.getresponse()
+            if response.status in (401, 402, 403, 407, 429, 451):
+                raise StopFetch('restricted', f'http_{response.status}')
+            if response.getheader('cf-mitigated'):
+                raise StopFetch('restricted', 'challenge')
             if response.status in (301, 302, 303, 307, 308) and response.getheader('Location'):
                 url = urljoin(url, response.getheader('Location'))
                 continue
-            if response.status in (401, 402, 403, 407, 429, 451) or response.getheader('cf-mitigated'):
-                raise StopFetch('restricted')
-            if response.status != 200 or response.headers.get_content_type() not in ('text/html', 'application/xhtml+xml'):
-                raise StopFetch('http_error')
-            data = response.read(LIMIT + 1)
+            if response.status != 200:
+                raise StopFetch('http_error', f'http_{response.status}')
+            if response.headers.get_content_type() not in types:
+                raise StopFetch('unexpected_type')
+            data = response.read(limit + 1)
             size = response.getheader('Content-Length')
-            if len(data) > LIMIT or (size and int(size) != len(data)):
+            if len(data) > limit or (size and int(size) != len(data)):
                 raise StopFetch('size_mismatch')
-            return url, data.decode(response.headers.get_content_charset() or 'utf-8')
+            return url, data.decode('utf-8-sig' if feed else response.headers.get_content_charset() or 'utf-8')
+        except TimeoutError:
+            raise StopFetch('fetch_failed', 'timeout') from None
+        except ssl.SSLError:
+            raise StopFetch('fetch_failed', 'tls') from None
         finally:
             conn.close()
     raise StopFetch('redirect_limit')
@@ -87,8 +107,8 @@ def fetch_article(record, *, online=False, get=get_page):
                    domain=host, requestDomain=host, title=record.get('title') or '',
                    author=record.get('author') or '', source=record.get('source') or '',
                    publishedAt=extract.published(record.get('publishedAt')), collectedAt=common.now(),
-                   sourceType='link', body=[], bodyHash=None, status='link_only', scope='link',
-                   extractionVersion='blog-v2')
+                   sourceType='link', body='', paragraphs=0, bodyHash=None, status='link_only', scope='link',
+                   extractionVersion='blog-v3')
     if record.get('restricted'):
         return dict(article, status='restricted')
     if record.get('collectedAt') and (record.get('bodyMarkup') or record.get('summaryMarkup')
@@ -133,7 +153,7 @@ def fetch_article(record, *, online=False, get=get_page):
                     raise StopFetch('too_large')
                 doc = extract.Document(markup)
                 if doc.restricted():
-                    raise StopFetch('restricted')
+                    raise StopFetch('restricted', 'access_marker')
                 if article['sourceType'] == 'page':
                     meta = doc.metadata()
                     for field in ('title', 'source', 'author', 'publishedAt'):
@@ -146,9 +166,10 @@ def fetch_article(record, *, online=False, get=get_page):
                 else:
                     node = doc.root
                     full = full and len(doc.stack) == 1
+                full = full and not extract.continuation(node)
                 rows = extract.blocks(node, url)
     except StopFetch as exc:
-        return dict(article, status=str(exc))
+        return dict(article, status=str(exc), reason=exc.reason or str(exc))
     except (OSError, http.client.HTTPException, LookupError, ValueError, RecursionError):
         return dict(article, status='fetch_failed')
 
@@ -161,8 +182,14 @@ def fetch_article(record, *, online=False, get=get_page):
             or record.get('scope') in ('excerpt', 'abstract', 'link')):
         full = False
     scope = 'full' if full else ('abstract' if article['sourceType'] == 'abstract' else 'excerpt')
-    body = [dict(row, id=f'p{i}') for i, row in enumerate(rows, 1)]
+    body = extract.full_text(rows)
+    # Match already published v2 results without storing old IDs in the new text.
+    legacy_hash = common.digest([dict(row, id=f'p{i}') for i, row in enumerate(rows, 1)])
+    prose = [r['text'] for r in rows if r['kind'] in ('paragraph', 'quote', 'bullet')
+             and extract.substantive(r['text'])]
     return dict(article, body=body, bodyHash=common.digest(body), scope=scope,
+                links=[link for row in rows for link in row['links']], paragraphs=len(rows),
+                proseCount=len(prose), proseChars=sum(map(len, prose)), legacyBodyHash=legacy_hash,
                 status='ready' if full else scope)
 
 

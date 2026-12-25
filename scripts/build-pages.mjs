@@ -27,9 +27,11 @@ async function includePublished(items,read){
    if(!r)return;
    if(!summaryRules.blogMatches(item,r)){failed++;return}
    const {id,articleId,collection,schemaVersion,originalUrl,bodyHash,version,model,rulesVersion,
-          scope,generatedAt,summary,refs,coverage:{chunks,paragraphs}}=r;
+          scope,generatedAt,summary}=r;
+   const evidence=rulesVersion==='en-blog-v3'?{inputBytes:r.inputBytes}:
+    {refs:r.refs,coverage:{chunks:r.coverage.chunks,paragraphs:r.coverage.paragraphs}};
    item.fullSummary={id,articleId,collection,schemaVersion,originalUrl,bodyHash,version,model,rulesVersion,
-                     scope,generatedAt,summary,refs,coverage:{chunks,paragraphs}};
+                     scope,generatedAt,summary,...evidence};
   }catch{failed++}
  }));
  return failed;

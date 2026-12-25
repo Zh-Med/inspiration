@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -16,6 +17,34 @@ const now='2026-12-13T01:00:00.000Z';
 const stamp=i=>new Date(Date.parse('2026-12-13T00:00:00Z')-i*3600000).toISOString();
 const post=(i,tag='')=>`<item><title>Post ${i}</title><link>https://author.example/${i}${tag}</link><pubDate>${stamp(i)}</pubDate><description>Original ${i}</description></item>`;
 const rss=body=>'<rss><channel>'+body+'</channel></rss>';
+
+test('hosted summaries read a matching publisher body privately, and stop on a restricted feed',()=>{
+ const run=`from scripts import blogger_job as job, fetch_article as fetch
+import json,sys
+from unittest.mock import Mock
+urls=json.load(sys.stdin)
+assert all('https://'+host+'/feed' in urls for host in fetch.FEED_HOSTS)
+url='https://filwd.substack.com/p/example'
+row=dict(url=url,id=fetch.fetch_article({'url':url})['articleId'],collection='bloggers',
+         source='FILWD',title='Example',publishedAt='2026-12-16T00:00:00.000Z')
+body=('<p>'+'Private evidence from the author. '*6+'</p>')*3
+xml=('<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item>'+
+     '<link>'+url+'</link><title>Example</title><pubDate>'+row['publishedAt']+'</pubDate>'+
+     '<content:encoded><![CDATA['+body+']]></content:encoded></item></channel></rss>')
+deny=Mock(side_effect=AssertionError('unexpected outbound request'))
+read=Mock(side_effect=[('https://filwd.substack.com/feed',xml),fetch.StopFetch('restricted','http_403')])
+for _ in range(2):
+ job.run('audit',feed=lambda:[row],get=deny,get_feed=read,post=deny,public=lambda *args:{'items':[]},
+         report=lambda report:print(json.dumps(report)))
+deny.assert_not_called()`;
+ const log=execFileSync('python3',['-B','-c',run],{
+  cwd:new URL('../',import.meta.url),encoding:'utf8',input:JSON.stringify(bloggerSources.map(f=>f.url))
+ });
+ assert.doesNotMatch(log,/Private evidence/);
+ const [full,blocked]=log.trim().split('\n').map(line=>JSON.parse(line));
+ assert.deepEqual([full.sourceType,full.extraction,full.paragraphs],['feed','ready',3]);
+ assert.deepEqual([blocked.status,blocked.feedReason,blocked.pageStatus],['no_full_text','http_403','not_requested']);
+});
 
 test('fifteen distinct blog feeds, Atom dates, unsafe URLs, and explicit subscriber walls',async()=>{
  assert.equal(bloggerSources.length,15);

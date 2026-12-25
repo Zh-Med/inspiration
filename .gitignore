@@ -31,6 +31,7 @@
 !/scripts/parse-feed.py
 !/scripts/parse-newsroom.py
 !/scripts/parse-source-page.py
+!/scripts/blogger_feed.py
 /tests/*
 !/tests/*.test.mjs
 /docs/*

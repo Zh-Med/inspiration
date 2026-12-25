@@ -256,6 +256,7 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 .skill-article .star-trend p{margin:0;color:#fff}
 .skill-article .news-summary .repo-description{margin-top:16px}
 
+.provider-shortcut[hidden]{display:none}
 .provider-shortcut{right:calc(max(20px,env(safe-area-inset-right)) + 62px)}
 /* Freeze ambient layers during navigation; keep geometry continuous. */
 .collection-transition .paper-breath::before,.collection-transition-active>.app .paper-breath::before{animation-play-state:paused}

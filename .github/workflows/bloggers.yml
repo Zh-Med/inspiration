@@ -9,9 +9,13 @@ on:
         default: check
         required: true
       article_id:
-        description: For retry or compact only. Compact permits one paid final rewrite after a length-rejected retry.
+        description: Public blog ID for retry, compact or a private source. Never paste article text here.
         type: string
         required: false
+      owner_source:
+        description: Use only the specified FILWD article from private storage (v12). Diagnose is free. Auto, retry and compact may charge.
+        type: boolean
+        default: false
   # 08:45 and 16:45 Beijing. Only a public health GET until the owner enables auto-blog.
   schedule:
     - cron: '45 0,8 * * *'
@@ -34,4 +38,5 @@ jobs:
         env:
           BLOG_MODE: ${{ github.event_name == 'schedule' && 'auto' || inputs.mode }}
           BLOG_RETRY_ID: ${{ inputs.article_id }}
+          BLOG_OWNER_SOURCE: ${{ inputs.owner_source }}
         run: python3 -B scripts/blogger_job.py "$BLOG_MODE"

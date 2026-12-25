@@ -47,20 +47,25 @@
 
 按去掉跟踪参数的同源 HTTPS 链接去重，跳过明显订阅限制标记，保留英文标题、日期和来源。仅对入选条目提取正文。优先读 RSS 的 content:encoded 或 Atom 的 content，Simon Willison 的长文订阅源使用 summary。Jeff Geerling、Maggie Appleton 和 Max Woolf 缺少正文时可读取限定路径的原站公开文章页，标题和更新时间未变化时复用已提取的页面正文。正文转换为纯文本块和链接，前端转义文字并校验 HTTPS 链接。单篇正文结构超过 35 万字符、只有导语或无法读取时提供原站入口。未核实每一篇订阅内容与网页是否完全一致。常规采集和构建不调用模型。个人在本机采集和构建时可保留正文。GitHub Actions 下命令行采集和构建均启用公开模式，博客保留标题、来源、日期、原文入口等元数据，公开历史分支及静态站点均不含博客正文。请勿直接上传本地数据或本机构建目录。通过 `bloggers.items` 和单篇接口提供内容，不进入 News 排序。首次可用条目不足 10 篇时只展示已采集的真实条目。打开详情后在本机记录已读，未读在前，组内均按发布时间倒序。
 
-**Bloggers 英文摘要**　[详情与 Vision](../app/app.js) 的 Summary 仅接受全文生成并通过校验的英文摘要。点击标题下的来源可打开原站。等待、未发布、校验失败、断网或服务不可用时先显示 Reading guide，状态简写在下方。导读按标题与公开线索匹配阅读建议，提示适合谁、值得核对什么，不推断作者结论，也不参与选稿。无匹配主题时使用通用建议。
+**Bloggers 英文摘要**　[文章详情](../app/app.js) 的 Summary 仅接受全文生成并通过校验的英文摘要。点击标题下的来源可打开原站。等待、未发布、校验失败、断网或服务不可用时先显示 Reading guide，状态简写在下方。导读按标题与公开线索匹配阅读建议，提示适合谁、值得核对什么，不推断作者结论，也不参与选稿。无匹配主题时使用通用建议。
 
 [订阅解析](../scripts/parse-feed.py)优先保留一条 5 至 24 词、最长 180 字符的短简介，过滤订阅提示、问候和截断文本。缺少简介时从公开订阅选最多两个小标题。无独立正文的 Atom summary 仅可取小标题。公开条目的 readingHint 只含 kind 和 text，分为 description 和 headings，证据为 feed-preview。缺失时仍可根据标题显示建议，标注 Title only。旧清单在下次包含 Bloggers 的完整采集时补查一次。正文、旧简介和未校验结果不会写入公开站点。build-info.json 增加 bloggerFeedPreviews 和 bloggerTitleOnly 两项，统计缺摘要时的材料范围。
 
 [抓取器](../scripts/utils/extract.py)跳过可选邮件订阅表单，不提交表单。单独附在普通邮件订阅表单里的验证控件不等于正文要求验证。仍检查登录、继续阅读要求、付费墙、页面验证、容器闭合与末尾截断。公开订阅的导读材料不传入全文生成任务。
 
+**摘要任务如何取正文（2026-12-25）**　Pages 选稿和 Bloggers 摘要是两个任务。摘要任务只信任清单中的已核对 ID、原站地址、标题、来源和发布日期，不接受清单传入的 HTML、订阅地址或全文标记。[订阅正文适配器](../scripts/blogger_feed.py)对 FILWD、One Useful Thing、Interconnects、Chips and Cheese 和 Dwarkesh 的 `/p/…` 文章先读取同一主机的固定 `/feed`，同批每源一次，限制 400 万字节、200 条。只匹配唯一规范地址、同标题、同一 UTC 发布时间的 RSS `content:encoded`。禁止 DTD 和实体声明，拒绝简介、未闭合正文、续读按钮及可疑截断。保守要求至少两段有实质内容的文字，合计至少 240 个字符。结构检查不能发现所有无提示删节。
+
+订阅缺条、格式损坏、仅有导语或普通网络故障时回到公开文章页，其他来源继续用公开页。收到 403、429、验证、登录或付费要求即停止，订阅返回非预期页面也停。两种来源使用同一套正文提取、指纹和摘要校验。订阅指纹与已发布摘要不一致时标记 `source_version_changed`，保留旧结果并等待核对。审计日志的 `feedStatus`、`pageStatus`、`sourceType` 说明取文过程，`feedReason`、`pageReason` 只记录错误码。无版本的历史拒绝标记 `previousRejection` 需用 diagnose 查明。公开摘要查询失败只在 audit 记为 `lookup_failed`，付费流程会停止。
+
+可选的 `owner_source` 默认关闭。仅限账户持有人自行准备的一条 FILWD 公开订阅记录。手动运行须指定当前书架的 article_id，并由支持该功能的独立服务通过身份校验提供材料。先用 diagnose 检查。定时任务、普通 audit 和公开读取接口不读这份材料。不要将正文或私有包放进工作流参数、仓库、日志或公开产物。
+
 1. [工作流](../.github/workflows/bloggers.yml) 在北京时间 08:45、16:45 检查 Worker。只有账户持有人在 Worker 启用 `SUMMARY_ENABLED=auto-blog`、此前已有成功试跑、价格与日月预算检查通过才可定时处理。手动选择 `audit` 可只读检查全文、已有版本和预计调用次数，不请求推理。选择 `auto` 会在条件满足时发送公开原文并付费。
-2. [任务脚本](../scripts/blogger_job.py) 按清单 ID 访问批准域名，调用[抓取脚本](../scripts/fetch_article.py)提取编号正文。遇到登录、验证、订阅限制或无法确认全文时跳过。只把 `ready` 和 `scope=full` 的结果交给[总结脚本](../scripts/summarize.py)。相同正文和规则命中缓存则跳过。短文一次，长文每组一次再综合一次，剩余额度不足则顺延。若某篇在处理中提前失败，重新读取 Worker 的日月剩余预约数，以本批处理该篇之前的剩余量为上限。查询异常时保守扣除整篇估计值，服务暂停或预算字段无效时不再安排新的付费步骤。日志的 requiredCalls 是计划值，remainingCalls 是本批剩余额度，budgetSource 表示失败后的额度依据。完整覆盖、引用范围和数字校验通过后才发布。分组确认不等于逐句事实核验。
-3. [公开构建](../scripts/build-pages.mjs) 用只读 GET 按 ID 取已发布摘要，向 `data/content.json` 和单篇 JSON 写入 `fullSummary` 白名单字段。[客户端](../app/summary-client.js) 优先读取已验证的静态快照和缓存，打开文章再按 ID 查询新结果。两处共用 ID、原站地址、模型规则、时间、全文范围、指纹格式、覆盖数与引用范围检查。正文指纹由 Python 在原文端计算，静态站无法自行检测无日期的原文修订。正文和中间稿不进入站点或日志。
-4. `build-info.json` 中 `bloggerFullSummaries` 和 `bloggerMissingSummaries` 分别统计已有和缺少全文摘要的篇数，`bloggerLookupFailures` 是查询失败或结果不合格的篇数。缺少摘要时公开构建会发出警告。构建和打开文章都不调用模型。
-5. Worker v9 支持手动 `diagnose`。在 check-blog 或 auto-blog 下，只读核对当前清单各篇的处理版本、失败步骤和预计重试次数。旧版 invalid-output 的细分原因无法恢复。普通 auto 跳过同版已拒绝步骤，其他文章继续。凭据、余额、限流和存储等服务故障仍会阻止后续付费处理。
-6. 在 auto-blog 下，手动选择 `retry` 并填写诊断中已拒绝的 article_id。只处理该篇，每个失败步骤最多额外付费一次，成功步骤尽量复用，后续未完成步骤正常计费。版本不同、无失败记录或额度不足时不会开始新的重试。线上 Worker 需要账户持有人单独升级，GitHub Pages 发布不会改变 Worker。
-7. 阅读页与打开的 Vision 在重连、返回前台时重查未显示的结果。停留在前台且联网时，每分钟按当前文章 ID 重查缺失的摘要，显示成功后停止轮询。Cloudflare 不主动推送，静态站的快照可能落后于按 ID 查询的实时结果。无记录和单篇输出被拒分开提示，不用网络错误推断生成状态。
-8. v10 允许单独手动选择 `compact`。仅当同版最终步骤在普通重试后仍因长度被拒，且前置步骤已保存时可用。先查 `diagnose` 的 `manualCompactCalls` 是否为 1，再填写该篇 article_id。最多新增一次付费综合，目标 80–100 词。常规生成目标 120–140 词。保留 200 词、1600 个 UTF-16 代码单元及原有覆盖、引用与数字校验。不会截断原文或摘要。定时任务、普通 auto 和 retry 均不会启动 compact。
+2. [任务脚本](../scripts/blogger_job.py) 调用[抓取脚本](../scripts/fetch_article.py)，将英文正文按原顺序放入私有的 `body` 字符串，保留小标题、换行、列表、引用和代码。仅对 `ready` 且 `scope=full` 的文章生成摘要。正文超过 256,000 个 UTF-8 字节时跳过，不截断。段落数只用于诊断。文章、正文与模型一致时可复用已发布的 v2 摘要。
+3. [总结脚本](../scripts/summarize.py) 与 Worker v12 使用 `en-blog-v3`。一次请求把整篇正文交给 DeepSeek。无分组、段落编号、逐段覆盖或引用回执。核对全文指纹和字节数，输出需正常结束、格式正确且在 200 词和 1600 个 UTF-16 代码单元以内。数字需在全文出现，仍需人工核实归属、语义与遗漏。正文和请求内容不进入公开站点或日志。
+4. 新版生成和诊断要求 Worker v12，版本不符时停止。每篇常规生成最多一次，按输入字节和最大输出预留费用。日志中的 requiredCalls 为计划请求数，inputBytes 为正文大小，reserveFen 为预留金额（分），额度不足时顺延。手动 `diagnose` 可在 check-blog 或 auto-blog 下只读核对处理版本、拒绝原因与重试资格。普通 auto 跳过同版已拒绝的文章。
+5. 仅在明确授权后使用手动 `retry`，一次只选一个已拒绝的 article_id。若此后仍因长度被拒且 `manualCompactCalls` 为 1，可手动 `compact` 一次。两者各自使用完整正文，缩短目标输出，均可能额外收费。普通生成不会自动触发它们。
+6. [公开构建](../scripts/build-pages.mjs) 只读查询已发布的结果，按白名单导出 `fullSummary`。[客户端](../app/summary-client.js) 校验 ID、原站地址、规则、时间、全文范围和指纹格式，新记录检查输入字节数，历史 v2 记录保留旧格式检查。打开文章先读静态快照和缓存，缺失时联网按 ID 重查。构建和阅读均不调用模型。Vision 入口暂时隐藏。
+7. `build-info.json` 中 `bloggerFullSummaries`、`bloggerMissingSummaries` 统计已有与缺少摘要的篇数，`bloggerLookupFailures` 表示查询失败或结果不合格的篇数。静态站无法自行检测无日期的原文修订。
 
 栏目限额见 [配置](../server/config.mjs)、[推荐批次](../server/editorial.mjs)和 [TLDR 采集](../server/tldr.mjs)。官方事件的优先排序只用于内容展示。
 

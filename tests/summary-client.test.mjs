@@ -70,6 +70,14 @@ test('blog checks reject unrelated, stale and malformed records and distinguish 
  assert.equal(client.matches(item,full),false);
 });
 
+test('Vision shortcut is hidden while its panel and trigger remain wired',async()=>{
+ const [html,css,js]=await Promise.all(['index.html','style.css','provider-settings.js'].map(file=>readFile(new URL('../app/'+file,import.meta.url),'utf8')));
+ assert.match(html,/<button[^>]*id="provider-button"[^>]*\bhidden\b/);
+ assert.match(css,/\.provider-shortcut\[hidden\]\s*\{\s*display:\s*none/);
+ assert.match(html,/id="provider-panel"/);
+ assert.match(js,/#provider-button/);
+});
+
 test('static Blogger snapshots include only verified full records and work offline',async t=>{
  const {mkdtemp,rm,readFile}=await import('node:fs/promises');
  const {tmpdir}=await import('node:os');
@@ -78,22 +86,28 @@ test('static Blogger snapshots include only verified full records and work offli
  const {emptyState,writeState}=await import('../server/store.mjs');
  const dir=await mkdtemp(join(tmpdir(),'blog-snapshot-')),out=join(dir,'site');
  t.after(()=>rm(dir,{recursive:true,force:true}));
- const items=['3','4','5','6'].map(c=>({...blog,id:'blog-'+c.repeat(24),originalBlocks:['PRIVATE'],feedDescription:'UNVERIFIED',blogBrief:{text:'OLD'},fullSummary:full}));
+ const items=['3','4','5','6','7'].map(c=>({...blog,id:'blog-'+c.repeat(24),originalBlocks:['PRIVATE'],feedDescription:'UNVERIFIED',blogBrief:{text:'OLD'},fullSummary:full}));
  await writeState({...emptyState(),updatedAt:new Date().toISOString(),bloggers:{items}},dir);
  const report=await buildPages({dir,out,publicBuild:true,readSummary:async id=>{
   if(id===items[1].id)return {...full,id,articleId:id,scope:'excerpt'};
   if(id===items[2].id)throw Error('unavailable');
   if(id===items[3].id)return undefined;
+  if(id===items[4].id)return {...full,id,articleId:id,rulesVersion:'en-blog-v3',inputBytes:76153,body:'PRIVATE'};
   return {...full,privateNotes:'PRIVATE',coverage:{...full.coverage,body:'PRIVATE'}};
  }});
- assert.equal(report.bloggerFullSummaries,1);assert.equal(report.bloggerMissingSummaries,3);
+ assert.equal(report.bloggerFullSummaries,2);assert.equal(report.bloggerMissingSummaries,3);
  assert.equal(report.bloggerLookupFailures,2);
  const content=await readFile(join(out,'data/content.json'),'utf8');
  assert.doesNotMatch(content,/PRIVATE|UNVERIFIED|OLD/);
  const published=JSON.parse(content).bloggers.items;
  assert.deepEqual(published[0].fullSummary,full);
- assert.equal(published.slice(1).some(p=>p.fullSummary),false);
+ assert.equal(published.slice(1,4).some(p=>p.fullSummary),false);
  const client=blogClient(async()=>{throw Error('offline')});
+ const direct=published[4].fullSummary;
+ assert.equal(direct.inputBytes,76153);
+ assert.ok(!('refs' in direct || 'coverage' in direct));
+ assert.equal(client.cached(published[4]).summary,full.summary);
+ for(const inputBytes of [undefined,0,1.5,256001])assert.equal(client.matches(published[4],{...direct,inputBytes}),false);
  assert.equal(client.cached(published[0]).summary,full.summary);
  assert.equal(client.cached({...published[0],fullSummary:{...full,scope:'excerpt'}}),undefined);
 });

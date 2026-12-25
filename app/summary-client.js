@@ -12,13 +12,15 @@
   const age=Date.now()-Date.parse(r.generatedAt);
   const {paragraphs,chunks}=r.coverage||{};
   const url=articleUrl(item.url);
-  return r.schemaVersion===1&&r.collection==='bloggers'&&r.articleId===item.id&&
-   /^blog-[a-f0-9]{24}$/.test(item.id)&&!!url&&articleUrl(r.originalUrl)===url&&
-   r.scope==='full'&&r.rulesVersion==='en-blog-v2'&&r.model==='V4.1-Flash-1214'&&
+  const legacy=r.rulesVersion==='en-blog-v2'&&
    Number.isInteger(paragraphs)&&paragraphs>0&&paragraphs<=1024&&
    Number.isInteger(chunks)&&chunks>=1&&chunks<=32&&
    Array.isArray(r.refs)&&r.refs.length>0&&r.refs.length<=paragraphs&&
-   r.refs.every(ref=>typeof ref==='string'&&/^p[1-9]\d*$/.test(ref)&&Number(ref.slice(1))<=paragraphs)&&
+   r.refs.every(ref=>typeof ref==='string'&&/^p[1-9]\d*$/.test(ref)&&Number(ref.slice(1))<=paragraphs);
+  const direct=r.rulesVersion==='en-blog-v3'&&Number.isInteger(r.inputBytes)&&r.inputBytes>0&&r.inputBytes<=256000;
+  return r.schemaVersion===1&&r.collection==='bloggers'&&r.articleId===item.id&&
+   /^blog-[a-f0-9]{24}$/.test(item.id)&&!!url&&articleUrl(r.originalUrl)===url&&
+   r.scope==='full'&&(legacy||direct)&&r.model==='V4.1-Flash-1214'&&
    /^[a-f0-9]{64}$/.test(r.bodyHash)&&/^[a-f0-9]{64}$/.test(r.version)&&
    (!item.bodyHash||item.bodyHash===r.bodyHash)&&
    age>=-300000&&age<30*86400000&&
