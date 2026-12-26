@@ -2,24 +2,27 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Inspiration · 首页玻璃</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<title>Inspiration · 星空光影对照</title>
 <link rel="stylesheet" href="review.css">
 </head>
-<body data-review="glass">
+<body>
 <main>
-<header>
-  <h1>Inspiration</h1>
-  <nav aria-label="预览项目"><a href="preview.html">选文收藏</a><a href="home.html" aria-current="page">首页玻璃</a></nav>
-  <div class="tools" role="group" aria-label="光线">
-    <button data-sample="sky" aria-pressed="true">原星空</button>
-    <button data-sample="light">侧光测试</button>
-  </div>
-  <button id="detail" aria-pressed="false">局部放大</button>
-</header>
-<div id="versions" role="group" aria-label="切换设计"></div>
-<div class="layouts"></div>
-<footer><span class="detail-help">局部放大只展示首页上半部，点「单独看」可操作完整页面。</span>在搜索框输入栏目名，或从方格进入书架。切到侧光测试可看清方格与搜索框边缘的折射，四屏使用相同测试光。</footer>
+  <aside>
+    <header><h1>Inspiration</h1><button id="compare" aria-pressed="false">原星空</button><a id="standalone" target="_blank" rel="noopener">单独打开 ↗</a></header>
+    <nav aria-label="切换预览位置">
+      <button data-route="collections">首页</button>
+      <button data-route="story/blog-7a29b3c1d46688b421747efa">阅读</button>
+      <button data-route="story/blog-long">长文</button>
+    </nav>
+    <div class="choices" role="group" aria-label="星空效果"></div>
+    <div class="info"><h2>同一片星空</h2>
+    <p>沿星点的方向向前飞。再点一次星云或极光，直接看下一片。静态侧光固定在屏幕上。</p>
+    <p>点「阅读」，再点标题下方的 Example Journal。新标签页打开后选一段文字并拷贝，切回这里点 Paste…，粘贴后核对。</p>
+    <p>模拟文章和摘录只在当前页保留。原站样例的复制按钮只在示例网页上提供。</p></div>
+  </aside>
+  <div class="viewer"><iframe title="Inspiration 手机预览" allow="clipboard-write"></iframe></div>
 </main>
 <script src="review.js"></script>
 </body>

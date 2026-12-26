@@ -3,15 +3,11 @@
   const main = document.querySelector('#main');
   const calendar = document.querySelector('#calendar-button');
   const params = new URLSearchParams(location.search);
-  const mode = ['a','b','c'].includes(params.get('clip')) ? params.get('clip') : 'a';
   const notes = new Map();
   const shapes = {
     save:'<path d="M5 5.3A2.6 2.6 0 0 1 7.6 2.7h8.8A2.6 2.6 0 0 1 19 5.3v15.1a.9.9 0 0 1-1.4.75L12 17.4l-5.6 3.75A.9.9 0 0 1 5 20.4Z"/>',
     thumb:'<path d="M7.1 10.2c2.5-2 4.3-4.2 5.2-7.3.2-.7.7-1 1.4-.8 2.2.6 2.7 2.7 1.6 6.9h4.1c1.9 0 2.9 1.5 2.6 3.2l-1.4 6.6c-.3 1.6-1.4 2.5-3 2.5h-5.1c-1.7 0-3.4-.3-5.4-1.2zM7.1 10.2H3.9A1.7 1.7 0 0 0 2.2 12v6.5c0 1 .7 1.7 1.7 1.7h3.2"/>',
     close:'<path d="m6 6 12 12M18 6 6 18"/>',
-    plus:'<path d="M5 12h14M12 5v14"/>',
-    check:'<path d="m5 12 5 5 9-10"/>',
-    back:'<path d="m14 6-6 6 6 6"/>'
   };
   const glyph = name => '<svg aria-hidden="true" viewBox="0 0 24 24">'+shapes[name]+'</svg>';
   function make(tag,cls,text) {
@@ -66,7 +62,7 @@
     article.querySelectorAll('[data-save]').forEach(el=>el.remove());
     const dock = make('div','feedback');
     const votes = make('div','vote-actions glass');
-    const panel = make('div','clip-panel glass mode-'+mode);
+    const panel = make('div','clip-panel glass mode-b');
     const dialog = make('dialog','clip-dialog glass');
     const save = button('Clippings','clip-action glass',saveAction,'save');
     save.dataset.kind='save';
@@ -87,7 +83,6 @@
     panel.setAttribute('aria-label','Save selected text');
     calendar.before(dock,panel,dialog);
     let passage=null;
-    const queue=[];
     let simulated=false;
     let revealTimer;
     let selecting=false;
@@ -95,7 +90,6 @@
     cleanup=()=>{
       abort.abort();
       clearTimeout(revealTimer);
-      CSS.highlights?.delete('queued');
       clearHighlight();
       if (dialog.open) dialog.close();
       dock.remove(); panel.remove(); dialog.remove();
@@ -103,15 +97,13 @@
     };
     function refresh() {
       save.setAttribute('aria-pressed',String(note.bookmarked));
-      if (passage || queue.length) save.removeAttribute('aria-haspopup');
+      if (passage) save.removeAttribute('aria-haspopup');
       else save.setAttribute('aria-haspopup','dialog');
-      save.setAttribute('aria-label',passage ? (mode==='c'?'Add selection':'Save selection') :
-        queue.length?'Save selected passages':'Clippings, '+note.clips.length+' saved');
+      save.setAttribute('aria-label',passage ? 'Save selection' : 'Clippings, '+note.clips.length+' saved');
       for (const btn of votes.children) btn.setAttribute('aria-pressed',String(btn.dataset.kind===note.vote));
-      save.classList.toggle('ready',!!passage || !!queue.length);
+      save.classList.toggle('ready',!!passage);
     }
     function sourceFor(el) {
-      if (el.closest('.source-demo')) return 'Original';
       if (el.closest('[data-blog-summary][data-blog-state="ready"]')) return 'Summary';
       if (el.closest('[data-blog-summary]')) return 'Reading guide';
       if (el.closest('h1')) return 'Title';
@@ -148,47 +140,18 @@
       }
       if (!note.meta.savedAt) note.meta.savedAt=new Date().toISOString();
       note.bookmarked=true;
-      queue.splice(0);
       deselect();
       toast(count ? (count===1?'1 passage':count+' passages')+' saved · Preview' : 'Already saved');
     }
-    function toggleClip(entry) {
-      const ix=queue.findIndex(q=>q.text===entry.text && q.from===entry.from);
-      if (ix===-1) queue.push(entry);
-      else queue.splice(ix,1);
-      deselect();
-    }
     function saveAction() {
-      if (passage) {
-        if (mode==='c') toggleClip(passage);
-        else accept([passage]);
-      } else if (queue.length) accept(queue);
+      if (passage) accept([passage]);
       else showNote();
-    }
-    function place() {
-      if (!passage || mode!=='a' || panel.hidden) return;
-      const box=passage.range.getBoundingClientRect();
-      const maxY=save.getBoundingClientRect().top-panel.offsetHeight-12;
-      const y=box.top>panel.offsetHeight+22 ? box.top-panel.offsetHeight-12 : box.bottom+12;
-      panel.style.top=Math.max(8,Math.min(y,maxY))+'px';
-      let x=(box.left+box.right-panel.offsetWidth)/2;
-      // Prefer unused space to the right of a short heading.
-      for(const heading of article.querySelectorAll('h2')) {
-        const line=new Range();
-        line.selectNodeContents(heading);
-        const rect=line.getBoundingClientRect();
-        if (rect.bottom>y && rect.top<y+panel.offsetHeight && rect.right+panel.offsetWidth+24<innerWidth) {
-          x=Math.max(x,rect.right+16);
-        }
-      }
-      panel.classList.toggle('below',y>=box.bottom);
-      panel.style.left=Math.max(8,Math.min(innerWidth-panel.offsetWidth-8,x))+'px';
     }
     // Wait until the selection handles settle, then expose any line behind the dock.
     function revealSelection() {
       clearTimeout(revealTimer);
-      if (mode==='a' || panel.hidden || selecting) return;
-      const range=passage?.range || queue.at(-1)?.range;
+      if (panel.hidden || selecting) return;
+      const range=passage?.range;
       if (!range) return;
       revealTimer=setTimeout(()=>{
         if (!article.contains(range.startContainer) || panel.hidden || selecting) return;
@@ -208,29 +171,11 @@
     function renderPanel() {
       refresh();
       panel.replaceChildren();
-      panel.hidden=!passage && !queue.length;
-      if (mode==='c') {
-        CSS.highlights?.delete('queued');
-        if (window.Highlight) CSS.highlights.set('queued',new Highlight(...queue.map(c=>c.range).filter(r=>article.contains(r.startContainer))));
-        article.querySelectorAll('[data-picked]').forEach(p=>delete p.dataset.picked);
-        queue.forEach((entry,i)=>{ if(entry.paragraph) entry.paragraph.dataset.picked=i+1 });
-      }
+      panel.hidden=!passage;
       if (panel.hidden) return;
-      if (mode==='a') {
-        const action=button('Save quote','clip-primary',saveAction);
-        action.insertAdjacentHTML('afterbegin',glyph('save'));
-        panel.append(action);
-      } else if (mode==='b') {
-        const details=make('div','clip-text');
-        details.append(make('small','',passage.from),make('p','',passage.text));
-        panel.append(details,button('Cancel','clip-x',deselect,'close'),button('Save','clip-primary',saveAction));
-      } else {
-        const info=passage ? passage.from : queue.length+(queue.length===1?' passage':' passages');
-        const cancel=()=>{if (!passage) queue.splice(0); deselect()};
-        panel.append(button('Clear selection','clip-x',cancel,'close'),make('strong','',info),
-          button(passage?'Add':'Save all','clip-primary',saveAction));
-      }
-      place();
+      const details=make('div','clip-text');
+      details.append(make('small','',passage.from),make('p','',passage.text));
+      panel.append(details,button('Cancel','clip-x',deselect,'close'),button('Save','clip-primary',saveAction));
       revealSelection();
     }
     function showNote() {
@@ -239,7 +184,7 @@
       dialog.setAttribute('aria-label','Clippings preview');
       dialog.replaceChildren(head,make('h3','',title),make('small','clip-source',url));
       if (!note.clips.length) {
-        dialog.append(make('p','clip-help',mode==='c'?'Tap paragraphs or select a few words. Save a group together.':'Select text anywhere in this article, then tap the bookmark.'));
+        dialog.append(make('p','clip-help','Select text anywhere in this article, then tap the bookmark.'));
       }
       for (const clip of note.clips) {
         const block=make('blockquote','');
@@ -275,7 +220,7 @@
       input.setAttribute('aria-label','Text from original article');
       const problem=make('p','clip-error');
       problem.setAttribute('role','alert');
-      const action=button('Save quote','clip-primary',()=>{
+      const action=button('Preview','clip-primary',()=>{
         let text=input.value.trim();
         if (text.startsWith('InspirationClip:')) {
           try {
@@ -289,15 +234,25 @@
           }
         }
         if (!text) {problem.textContent='Paste a passage first.';return}
-        accept([{from:'Original',text}]);showNote();
+        dialog.close();
+        passage={from:'Original',text};
+        renderPanel();
+      });
+      // A single real paste can go straight to the B confirmation panel.
+      input.addEventListener('paste',event=>{
+        const value=event.clipboardData?.getData('text/plain');
+        if(!value)return;
+        event.preventDefault();
+        input.value=value;
+        action.click();
       });
       const actions=make('div','note-actions');
-      actions.append(action,button('Cancel','clip-link',showNote));
+      actions.append(action,button('Cancel','clip-link',()=>dialog.close()));
       dialog.replaceChildren(make('h3','',title),make('small','clip-source',url),input,problem,actions);
       input.focus();
     }
     listen(document,'selectionchange',()=>{
-      if (dialog.open) return;
+      if (dialog.open || passage?.from==='Original') return;
       const selection=getSelection();
       if(simulated && selection.isCollapsed) return;
       if(simulated) {clearHighlight();simulated=false}
@@ -312,57 +267,42 @@
     // A pointer on a save control must not collapse the text range before click.
     for (const el of [panel,save]) listen(el,'pointerdown',e=>e.preventDefault());
     listen(document,'pointerdown',e=>{
-      if (simulated && !panel.contains(e.target) && !dock.contains(e.target)) deselect();
+      if ((simulated || passage?.from==='Original') && !panel.contains(e.target) && !dock.contains(e.target)) deselect();
     },{capture:true});
     listen(document,'keydown',e=>{
       if(e.key==='Escape' && !dialog.open && !panel.hidden) {
-        if (!passage) queue.splice(0);
         deselect();
       }
     });
     listen(document,'news-calendar-open',()=>{deselect();panel.hidden=true});
-    listen(calendar,'focus',()=>{if (queue.length && !NewsCalendar.isOpen()) renderPanel()});
-    listen(document.querySelector('#news-calendar'),'toggle',e=>{if(e.newState==='closed')renderPanel()});
-    listen(window,'scroll',place,{passive:true});
-    listen(window,'resize',place);
-    // A separate local sample represents content that a real PWA cannot inspect cross-origin.
-    function sampleOriginal() {
-      const section=make('section','source-demo');
-      const summary=article.querySelector('.news-summary');
-      const back=button('Back to reading page','return-reading',()=>{
-        deselect(); section.remove();summary.hidden=false;
+    // The reference site opens in an independent tab with no opener access.
+    // Only a human-initiated paste crosses this boundary.
+    for (const link of article.querySelectorAll('a[href]')) {
+      link.href='original.html?article='+encodeURIComponent(item.id);
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      link.title='Open sample original in a new tab';
+      listen(link,'click',()=>{
+        deselect();
+        panel.hidden=false;
+        const details=make('div','clip-text');
+        details.append(make('small','','Original'),make('p','','Paste a quote from the new tab.'));
+        panel.append(details,button('Dismiss','clip-x',deselect,'close'),button('Paste…','clip-primary',()=>{
+          deselect();
+          dialog.setAttribute('aria-label','Paste from original');
+          dialog.showModal();
+          paste();
+        }));
       });
-      back.insertAdjacentHTML('afterbegin',glyph('back'));
-      section.append(back,make('small','','ORIGINAL · LOCAL SAMPLE'),make('h2','',title));
-      const texts=(item.originalBlocks||[]).filter(b=>b.kind==='paragraph').map(b=>b.parts.join(''));
-      if (!texts.length) texts.push(item.originalAbstract||item.readmeExcerpt||item.summary||title);
-      for (const text of texts) section.append(make('p','',text));
-      summary.hidden=true;
-      article.append(section);
-      deselect();
     }
-    function paragraph(el) {
-      const range=new Range();range.selectNodeContents(el);
-      return {...readRange(range,range.toString()),paragraph:el};
-    }
-    listen(article,'click',e=>{
-      if (e.target.closest('a[href]')) {
-        e.preventDefault();
-        if (!article.querySelector('.source-demo')) sampleOriginal();
-        return;
-      }
-      if (e.target.closest('button')) return;
-      const target=e.target.closest('p,blockquote,li,pre,h1,h2,time');
-      if (mode==='c' && target && !getSelection().toString().trim() && target.textContent.trim()) toggleClip(paragraph(target));
-    });
     if (staged && item.collection==='bloggers') {
       staged=false;
-      const paragraphs=article.querySelectorAll('.blog-text > p');
-      if (mode==='c') {
-        queue.push(paragraph(paragraphs[0]),paragraph(paragraphs[2]));
-      } else {
+      const paragraph=article.querySelector('.blog-text > p');
+      if(paragraph){
         simulated=true;
-        passage=paragraph(paragraphs[0]);
+        const range=new Range();
+        range.selectNodeContents(paragraph);
+        passage=readRange(range,range.toString());
         if (window.Highlight) CSS.highlights.set('excerpt',new Highlight(passage.range));
         else getSelection().addRange(passage.range);
       }

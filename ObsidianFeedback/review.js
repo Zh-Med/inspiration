@@ -1,62 +1,66 @@
 (() => {
-  const home=document.body.dataset.review==='glass';
-  const choices=home ? [
-    ['original','','现版','现有方格与深灰搜索框'],
-    ['smoke','A','墨色磨砂','柔和顶光，深色半透明底'],
-    ['clear','B','透明透镜','边缘折射星点，中心保持通透'],
-    ['amber','C','香槟暖光','宽高光呼应书架的金色纸面']
-  ] : [
-    ['a','A','就地摘录','选中文字，点旁边的书签保存'],
-    ['b','B','底部预览','先看选文和出处，再点保存'],
-    ['c','C','多段合收','点选不相邻的段落，一次保存']
-  ];
-  const sections=[],switches=[];
-  function choose(index) {
-    sections.forEach((section,i)=>section.classList.toggle('current',i===index));
-    switches.forEach((btn,i)=>btn.setAttribute('aria-pressed',i===index));
-  }
-  for (const [id,letter,name,caption] of choices) {
-    const index=sections.length;
-    const sw=document.createElement('button');
-    sw.textContent=letter||name;
-    sw.setAttribute('aria-label',[letter,name].join(' '));
-    sw.onclick=()=>choose(index);
-    document.querySelector('#versions').append(sw);
-    const section=document.createElement('section');
-    section.dataset.id=id;
-    section.innerHTML='<div class="heading"><h2><span>'+letter+'</span>'+name+'</h2><a target="_blank" rel="noopener">单独看 ↗</a></div><p>'+caption+'</p><div class="frame"><iframe title="'+name+'"></iframe></div>';
-    document.querySelector('.layouts').append(section);
-    sections.push(section);
-    switches.push(sw);
-  }
-  function load(sample) {
-    for (const el of document.querySelectorAll('[data-sample]')) el.setAttribute('aria-pressed',el.dataset.sample===sample);
-    for (const section of sections) {
-      const id=section.dataset.id;
-      const route=sample==='shelf'?'bloggers':sample==='long'?'story/blog-long':'story/blog-7a29b3c1d46688b421747efa';
-      const path=home?'glass='+id+(sample==='light'?'&light=1':'')+'#collections':'clip='+id+'&sample='+sample+'#'+route;
-      section.querySelector('a').href='reader.html?'+path;
-      section.querySelector('iframe').src='reader.html?'+path;
+  const $=s=>document.querySelector(s);
+  const frame=$('iframe');
+  const choices=['星云','极光','曲速泡','星座','动态侧光','静态侧光'];
+  const params=new URLSearchParams(location.search);
+  const routes=Array.from(document.querySelectorAll('[data-route]'));
+  let route=routes[({read:1,long:2})[params.get('view')]||0].dataset.route;
+  let scene=/^[1-6]$/.test(params.get('scene'))?Number(params.get('scene')):1;
+  let original=params.get('scene')==='0';
+  const current=()=>original?0:scene;
+  let encounter=/^\d{1,4}$/.test(params.get('encounter'))?'&encounter='+params.get('encounter'):'';
+  const url=()=>'reader.html?scene='+current()+encounter+'#'+route;
+  const send=data=>frame.contentWindow.postMessage({channel:'inspiration-review',...data},'*');
+  function mark(){
+    for (const button of routes) {
+      const active=button.dataset.route===route ||
+        (button===routes[1] && route!==routes[2].dataset.route && /^(story|tool)\//.test(route));
+      button.setAttribute('aria-pressed',String(active));
     }
+    for(const button of $('.choices').children){
+      const n=Number(button.dataset.scene),active=n===current();
+      const next=active&&n<=2;
+      button.setAttribute('aria-pressed',String(active));
+      button.setAttribute('aria-label',choices[n-1]+(next?'，再点查看下一片':''));
+      button.querySelector('small').textContent=next?'下一片':'0'+n;
+    }
+    $('#compare').setAttribute('aria-pressed',String(original));
+    $('#standalone').href=url();
   }
-  const detail=document.querySelector('#detail');
-  if (detail) detail.onclick=()=>{
-    detail.setAttribute('aria-pressed',detail.getAttribute('aria-pressed')!=='true');
-    resize();
+  choices.forEach((text,i)=>{
+    const button=document.createElement('button');
+    button.dataset.scene=i+1;
+    button.innerHTML='<span>'+text+'</span><small>0'+(i+1)+'</small>';
+    button.onclick=()=>{const skip=!original&&scene===i+1;scene=i+1;original=false;update(skip)};
+    $('.choices').append(button);
+  });
+  function update(skip=false){
+    send({scene:current(),skip});mark();
+    const next=new URL(location.href);
+    next.searchParams.set('scene',current());
+    history.replaceState(null,'',next);
+  }
+  $('#compare').onclick=()=>{original=!original;update()};
+  for(const button of routes)button.onclick=()=>{
+    route=button.dataset.route;mark();send({route});
   };
-  function resize() {
-    const width=document.documentElement.clientWidth;
-    const zoom=home && width>=740 && detail.getAttribute('aria-pressed')==='true';
-    document.body.classList.toggle('zoom',zoom);
-    const compact=!zoom && width<(home?1030:850);
-    document.body.classList.toggle('compact',compact);
-    const n=choices.length;
-    const scale=zoom ? Math.min((width-72)/780,Math.max(1,(innerHeight-302)/512),1.25) : compact ? (width-24)/390 : Math.min((width-50-20*(n-1))/(390*n),Math.max(.66,(innerHeight-206)/844));
-    document.documentElement.style.setProperty('--scale',zoom?scale:Math.min(1,scale));
-    for(const frame of document.querySelectorAll('iframe')) frame.inert=zoom;
+  addEventListener('message',event=>{
+    const data=event.data;
+    if(event.source!==frame.contentWindow||data?.channel!=='inspiration-route')return;
+    if(Number.isSafeInteger(data.encounter)&&data.encounter>=0){
+      encounter='&encounter='+data.encounter;
+      $('#standalone').href=url();
+    }
+    if(typeof data.route==='string'&&/^[a-z0-9/-]+$/i.test(data.route)){route=data.route;mark()}
+  });
+  frame.onload=()=>send({scene:current()});
+  mark();
+  frame.src=url();
+  function resize(){
+    const mobile=innerWidth<=739;
+    const scale=mobile?1:Math.max(.58,Math.min(1,(innerHeight-44)/844,(innerWidth-372)/390));
+    document.documentElement.style.setProperty('--scale',scale);
   }
-  for(const el of document.querySelectorAll('[data-sample]')) el.onclick=()=>load(el.dataset.sample);
-  choose(0);resize();
+  resize();
   addEventListener('resize',resize);
-  load(home?'sky':'selection');
 })();

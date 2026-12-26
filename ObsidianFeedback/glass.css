@@ -1,86 +1,86 @@
-/* A single outer surface with narrow, opposing highlights, independent of foreground text. */
+/* Selected B material. Refraction lives in the background canvas, separate from type. */
 :root {
-  --edge: .37;
-  --tint: 28 28 30;
-  --density: .71;
-  --haze: 16px;
-  --glint: 255 254 250;
-  --lit: .075;
-  --spec: .055;
-  --inset: .035;
-  --arc: 144deg;
+  color-scheme:dark;
+  --silver:222 237 255;
+  --tint:22 26 32;
+  --accent:#ffe4b8;
 }
-:root[data-glass=clear] {
-  --edge:.64; --tint: 22 26 32; --density:.24; --haze:2px;
-  --glint:222 237 255; --lit:.14; --spec:.096; --inset:.13; --arc:135deg;
+.collections-view .brand,.news-reading .brand {text-shadow:0 1px 5px #0008}
+.collection-grid {gap:6px}
+.collection-search,.collection-card {
+  position:relative;overflow:hidden;border:0;color:#fffdf7;
+  border-radius:clamp(16px,4.9vw,22px);padding:clamp(7px,1.9vw,10px);
 }
-:root[data-glass=amber] {
-  --edge:.59; --tint: 81 61 39; --density:.37; --haze:5px;
-  --glint:255 222 168; --lit:.21; --spec:.16; --inset:.12; --arc:151deg;
-}
-html:not([data-glass=original]) :is(.collection-search,.collection-card) {
-  position:relative;isolation:isolate;overflow:hidden;
-  border:0;color:#fffdf7;
-  border-radius:clamp(16px,4.9vw,22px);
-  padding:clamp(7px,1.9vw,10px);
-}
-html:not([data-glass=original]) .collection-search {
-  border-radius:99px;height:46px;padding:0 16px;color:#dfdfdf;margin-bottom:26px;
-}
-html:not([data-glass=original]) .collection-search input {font-size:17px;color:#fff;caret-color:#f8dca6;outline:none}
-html:not([data-glass=original]) .collection-search input::placeholder {color:#c1c0c2}
-html:not([data-glass=original]) .collection-search:focus-within {outline:2px solid #ffe7bd;outline-offset:3px}
-html:not([data-glass=original]) .collection-card h2 {font-size:clamp(10px,2.9vw,14px);letter-spacing:-.3px}
-html:not([data-glass=original]) .collection-updated {color:#f0ece5}
-html:not([data-glass=original]) :is(.collection-search,.collection-card,#calendar-button),
-html .feedback :is(.vote-actions,[data-kind=save]),html .clip-panel,html .clip-dialog {
-  isolation:isolate;
+.collection-search {border-radius:99px;height:46px;padding:0 16px;color:#f2f5f9;margin-bottom:26px}
+.collection-search input {font-size:17px;color:white;caret-color:var(--accent);outline:none}
+.collection-search input::placeholder {color:#e3e6ea}
+.collection-search:focus-within {outline:2px solid var(--accent);outline-offset:3px}
+.collection-card h2 {font-size:clamp(10px,2.9vw,14px);letter-spacing:-.3px}
+.collection-updated {color:#f0ece5}
+.collection-card::before {content:none}
+.collection-card h2,.collection-updated,.collection-search input {text-shadow:0 1px 3px #030711cb}
+.news-reading .masthead #navigation-button {border-radius:50%;width:44px;height:44px;min-height:44px}
+html :is(.collection-search,.collection-card,#calendar-button,.feedback .vote-actions,.feedback [data-kind=save],.news-reading #navigation-button,.clip-panel,.clip-dialog) {
+  --density:.0504;
+  --lit:.0294;--spec:.0202;--inset:.13;
+  color:white;
   border:0;
   background:
-    radial-gradient(ellipse 120px 95px at var(--px,var(--reflection-x,24%)) var(--py,var(--reflection-y,0%)),rgb(var(--glint) / var(--lit)),transparent 82%),
-    linear-gradient(152deg,rgb(var(--glint) / var(--spec)),transparent 46%,rgb(var(--glint) / .018) 76%,rgb(var(--glint) / var(--spec))),
+    radial-gradient(ellipse 120px 95px at var(--px,var(--reflection-x,24%)) var(--py,var(--reflection-y,0%)),rgb(var(--silver) / var(--lit)),transparent 82%),
+    linear-gradient(152deg,rgb(var(--silver) / var(--spec)),transparent 46%,rgb(var(--silver) / .004) 76%,rgb(var(--silver) / var(--spec))),
     rgb(var(--tint) / var(--density));
-  -webkit-backdrop-filter:blur(var(--haze)) saturate(145%);
-  backdrop-filter:blur(var(--haze)) saturate(145%);
   box-shadow:0 5px 14px #0005,0 2px 4px #0003,inset 0 1px 2px #ffffff18,
-    inset 0 -2px 4px rgb(var(--glint) / var(--inset)),inset 0 0 1px 1px #ffffff13;
+    inset 0 -2px 4px rgb(var(--silver) / var(--inset)),inset 0 0 1px 1px #ffffff13;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
 }
-html:not([data-glass=original]) .collection-card::before {content:none}
-html:not([data-glass=original]) :is(.collection-search,.collection-card,#calendar-button)::after,
-.glass::after {
+html .collection-card {--inset:.105}
+html #calendar-button {--density:.15;--lit:.088;--spec:.06}
+html .news-reading :is(#calendar-button,.feedback .vote-actions,.feedback [data-kind=save],#navigation-button) {
+  --tint:12 15 21;--density:.46;--lit:.2;
+}
+html .news-reading.has-feedback::after {
+  background:linear-gradient(transparent,#03050946 12%,#030509cc 29%,#03050969 65%,#0305091a);
+}
+html .news-reading .feedback .vote-actions {position:relative}
+html .news-reading .feedback .vote-actions .clip-action {color:#fff}
+html .news-reading .feedback .clip-action[aria-pressed=true] {color:var(--accent)}
+html .news-reading .feedback .vote-actions .clip-action[aria-pressed=true] {background:#ddeaff1f;box-shadow:inset 0 1px 1px #ffffff38}
+html .news-reading :is(.clip-panel,.clip-dialog) {
+  --density:.91;--lit:.105;--tint:17 21 29;
+  box-shadow:0 12px 30px #0009,inset 0 1px 2px #ffffff24,inset 0 -2px 7px #ffffff10;
+}
+html .news-reading .clip-dialog {border:1px solid #ffffff35;border-top-color:#ffffff6b}
+.clip-dialog::backdrop {backdrop-filter:none;-webkit-backdrop-filter:none}
+html :is(.collection-search,.collection-card,#calendar-button,.news-reading #navigation-button,.glass:not(dialog))::after {
   content:"";position:absolute;inset:0;pointer-events:none;
   border-radius:inherit;padding:1px;
-  background:linear-gradient(var(--arc),rgb(var(--glint) / var(--edge)),rgb(var(--glint) / .095) 24%,rgb(var(--glint) / .06) 63%,rgb(var(--glint) / var(--edge)) 94%,#ffffff1a);
+  background:linear-gradient(135deg,rgb(var(--silver) / .64),rgb(var(--silver) / .095) 24%,rgb(var(--silver) / .06) 63%,rgb(var(--silver) / .64) 94%,#ffffff1a);
   -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
   mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
   -webkit-mask-composite:xor;mask-composite:exclude;opacity:1;
 }
-html .clip-panel,html .clip-dialog {
-  --tint:29 29 31;--density:.86;--haze:22px;--edge:.46;--lit:.067;--spec:.045;
-  box-shadow:0 12px 32px #0009,inset 0 1px 1px #ffffff13;
+html .news-reading :is(.clip-dialog,.clip-panel) .clip-primary {
+  color:#231a12;
+  background:linear-gradient(145deg,#fff5d7,#efc992 68%,#ffdfac);
+  box-shadow:inset 0 1px 1px #fff9,inset 0 -2px 2px #a66e383b,0 3px 8px #0004;
 }
-html .clip-dialog::after {display:none}
-html .clip-dialog {border:1px solid #ffffff26;border-top-color:#ffffff50}
-html:not([data-glass=original]) .collection-card:active, html .feedback .clip-action:active,
-html:not([data-glass=original]) #calendar-button:active {--lit:.25;transform:scale(.965)}
-.glass-lens {position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none;z-index:-1;mix-blend-mode:normal}
-html[data-glass=clear] .collection-card {--inset:.105}
-html[data-glass=amber] .collection-card {border-radius:clamp(14px,4.5vw,21px)}
-@media (prefers-contrast:more),(prefers-reduced-transparency:reduce) {
-  html:not([data-glass=original]) :is(.collection-search,.collection-card,#calendar-button),
-  html .feedback :is(.vote-actions,[data-kind=save]),html .clip-panel,html .clip-dialog {
-    background:#1b1b1d;box-shadow:inset 0 0 0 1.5px #b0afad;
-    -webkit-backdrop-filter:none;backdrop-filter:none;
+html .news-reading :is(.clip-dialog,.clip-panel) .clip-x {color:#e8edf2}
+html :is(.collection-card,.feedback .clip-action,#calendar-button,.news-reading #navigation-button):active {
+  --lit:.33;transform:scale(.97)
+}
+@media(prefers-reduced-motion:reduce){
+  html :is(.collection-card,.feedback .clip-action,#calendar-button,.news-reading #navigation-button):active {transform:none}
+}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){
+  html :is(.collection-search,.collection-card,#calendar-button,.feedback .vote-actions,.feedback [data-kind=save],.news-reading #navigation-button,.clip-panel,.clip-dialog) {
+    background:#15171d;box-shadow:inset 0 0 0 1.5px #afb2b8
   }
-  .glass-lens {display:none}
+  .news-reading #night-sky {opacity:.24}
 }
-#test-light {display:none}
-.collections-view #test-light {display:block;position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
-html:is([data-glass=clear],[data-glass=amber]) :is(.collection-search,.collection-card):has(.glass-lens) {
-  -webkit-backdrop-filter:none;backdrop-filter:none;
-}
-.glass-lens {opacity:.79}
-#calendar-button .glass-lens {opacity:.37}
-html[data-glass=clear] .collection-search input::placeholder {color:#e3e6ea;text-shadow:0 1px 3px #0009}
-html[data-glass=clear] .collection-search input {text-shadow:0 1px 3px #000b}
-html[data-glass=amber] .glass-lens {opacity:.50}
+/* Keep optical coordinates and the controls aligned throughout the initial fade. */
+.collections-view .page-enter {animation-name:sky-arrive}
+@keyframes sky-arrive {from{opacity:.72} to{opacity:1}}
+:is(.collections-view,.news-reading) .masthead .brand {animation:none}
+.news-reading .news-article ::selection {color:#fff9ef;background:#765633}
+
+@media(max-width:359px){.collection-card h2{font-size:13px}}

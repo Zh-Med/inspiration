@@ -2,27 +2,23 @@
 
 2026-12-26 · **收藏决定以后回看什么，赞和踩决定以后多看或少看什么。** 三种操作可以独立使用。
 
-[试用三种摘录方式](preview.html) · [首页现版与三种玻璃对照](home.html) · [从书架打开](reader.html) · [原站和 Safari](SAFARI.md) · [收藏笔记样例](Bookmark.example.md) · [笔记和 iCloud 读写方案](VAULT.md) · [双周偏好分析](REVIEW.md) · [目录清单](layout.json)
+[试用 B 版摘录](preview.html) · [首页玻璃与六种星空效果](home.html) · [从书架打开](reader.html) · [原站和 Safari](SAFARI.md) · [收藏笔记样例](Bookmark.example.md) · [笔记和 iCloud 读写方案](VAULT.md) · [双周偏好分析](REVIEW.md) · [目录清单](layout.json)
 
 ## 阅读页与选文
 
 已选定底部固定的布局。日历沿用应用在总览、书架和文章中的同一个右下角按钮，直径 50 像素，右侧至少 20 像素，下方预留 24 像素和安全区。打开文章后，左下角补上收藏圆钮，中央放赞踩胶囊。选中后图标填白。赞踩可以改票和撤销。
 
-[选文预览](preview.html)默认展示同文的待保存状态。点「自己试选」开始空白试读，支持标题、来源、日期、Summary、正文和跨段文字。点来源可以进入本地模拟原站。选择长文或书架能核对滚动和返回。电脑并排显示，窄屏用上方字母切换。每栏可单独打开。
+[选文预览](preview.html)使用已选定的 B 版。选中标题、来源、日期、Summary 或正文的文字，底部预览显示出处和原话。点 Save 或左下书签保存。无选区时从书签打开 Clippings，可以保存链接、追加原站摘录或核对同篇 Markdown。不同选段各自保留。赞踩互斥，和收藏相互独立。
 
-| 版本 | 操作 | 取舍 |
-| --- | --- | --- |
-| A 就地摘录 | 选中一句，点选区旁的 Save quote 或左下角书签 | 动作短，需真机确认系统选文菜单是否与浮层重叠 |
-| B 底部预览 | 选中后在底部核对出处和原话，点 Save 或书签 | 拇指容易够到。长选文可以在面板内滚动 |
-| C 多段合收 | 点段落可选中或移除，精确选字后点 Add，最后 Save all | 可跨段，按点选次序保存。未保存的选段在离开文章时清空 |
+点标题下的 Example Journal，在独立标签页里试选模拟原文。拷贝后返回，点 Paste… 手动粘贴并确认。示例页另有「连同出处复制」，便于测试网址核对。真实网站依靠系统拷贝，详见[原站和 Safari](SAFARI.md)。仅在当前页面内存保留，刷新后清空。未接入真实库。
 
-没有选区时，左下书签打开当前文章的 Clippings。可保存链接、粘贴站外选段、查看 Markdown，或从本机收藏移除。移除仍保留摘录。合成文章和选文只在当前页面内存中，刷新或切换试读场景即重置。没有接入正式应用、真实库或定时任务。
+## B 版玻璃与星空
 
-## 首页玻璃
+[六种效果](home.html)保留相同的搜索框和五个方格。选星云或极光后再点一次，直接看下一处。两者各有五种基础形态，分布、倾角和深度按位置变化，正常飞行连续经过。曲速泡影响附近星点的成像。星座与动态侧光随视点前进。静态侧光保留蓝金分界，角度从约 30° 加大到 54°，只让原星空移动。[原角度](reader.html?scene=6&light=reference#collections)与[大角度](reader.html?scene=6#collections)可以单独看。
 
-[四屏对照](home.html)使用同一套应用布局、搜索、星空和示例记录。现版沿用应用样式。A 使用深色磨砂、柔和顶部反光和细边缘。B 用透明透镜，可看到边缘弯折的星点。C 的暖色宽高光呼应金色纸面。电脑可点「局部放大」比较搜索框与方格。可切换同一束测试侧光，输入搜索词，点方格进入书架再返回。减少透明度或提高对比度时用实色，减少动效时停止动态采样和指针反光。
+「原星空」保留相同 B 版材质，只关掉额外景物。减少动态效果时停在静帧。高对比度或减少透明度时使用实色控件。[渲染与性能核对](PERFORMANCE.md)记录采样方式和真机待验项。
 
-2026-12-26 核对 [Apple 的 Liquid Glass 讲解](https://developer.apple.com/videos/play/wwdc2025/219/)、[SwiftUI 自定义控件示例](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views)和 [Landmarks](https://developer.apple.com/documentation/swiftui/landmarks-building-an-app-with-liquid-glass)。原生示例使用 glassEffect、interactive 和 GlassEffectContainer。另查看了 [gentpan 的 WebGL 实现](https://github.com/gentpan/liquidglass/blob/main/lib/glass-webgl.js)如何分别提供画面和位移。演示自行实现 [Canvas 取样](glass.js)和 [CSS 材质](glass.css)，不依赖第三方脚本。首页 B、C 按圆角矩形边缘法线偏移星空采样点，文字和图标保持清晰。阅读浮层仅用 CSS 模拟，不能保证与系统渲染一致。
+2026-12-26 核对 [Apple 的 Liquid Glass 讲解](https://developer.apple.com/videos/play/wwdc2025/219/)、[SwiftUI 自定义控件示例](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views)和 [Landmarks](https://developer.apple.com/documentation/swiftui/landmarks-building-an-app-with-liquid-glass)。原生示例使用 glassEffect、interactive 和 GlassEffectContainer。另查看了 [gentpan 的 WebGL 实现](https://github.com/gentpan/liquidglass/blob/main/lib/glass-webgl.js)如何分别提供画面和位移。演示自行实现 [Canvas 取样](glass.js)和 [CSS 材质](glass.css)，不依赖第三方脚本。首页 B 按圆角矩形边缘法线偏移星空采样点，文字和图标保持清晰。阅读浮层仅用 CSS 模拟，不能保证与系统渲染一致。
 
 ## 阅读时怎么用
 
@@ -45,8 +41,8 @@
 
 | 顺序 | 要完成的事 | 通过条件 |
 | --- | --- | --- |
-| 0 · 本轮 | 发布仓库内两组预览、空目录、读写清单和合成笔记 | 样板不含真实记录。无任务、无真实库绑定 |
-| 1 · 下一步 | 对照设计稿确定摘录入口、换票和跨应用切换体验。并行核对 iPhone 现有库 | 六种收藏与评价组合都能解释，外站选区有可行路径。确认后才建或复用唯一 iCloud 库，双端往返验证 |
+| 0 · 本轮 | 发布仓库内的星空与阅读页预览、空目录、读写清单和合成笔记 | 样板不含真实记录。无任务、无真实库绑定 |
+| 1 · 下一步 | 核对 B 版摘录、换票和跨应用切换体验。并行核对 iPhone 现有库 | 六种收藏与评价组合都能解释，外站选区有可行路径。确认后才建或复用唯一 iCloud 库，双端往返验证 |
 | 2 · 本机与临时库 | 五栏共用按钮、本机持久化、导出与交接、补入旧收藏 | 断网重开、存储失败、摘要缺失、长文、重试、对账和手写保护通过。清阅读缓存保留反馈 |
 | 3 · 真机 | iPhone 14／iOS 18.7.8 从主屏幕操作，Mac 核对 | Wi-Fi、蜂窝、断网恢复、外链返回、长标题、大字和 VoiceOver 可用。分别核对本机、唤起、写入和同步 |
 | 4 · 偏好分析 | 用合成样本验证双周统计。积累真实反馈并明确分析范围后再启用 | 无票不变，撤销生效，同篇不重复计票。每条建议有依据、试行范围和撤回办法 |

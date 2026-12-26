@@ -1,27 +1,13 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Inspiration · 选文收藏</title>
-<link rel="stylesheet" href="review.css">
-</head>
-<body data-review="clips">
-<main>
-<header>
-  <h1>Inspiration</h1>
-  <nav aria-label="预览项目"><a href="preview.html" aria-current="page">选文收藏</a><a href="home.html">首页玻璃</a></nav>
-  <div class="tools" role="group" aria-label="试读场景">
-    <button data-sample="selection" aria-pressed="true">选文示例</button>
-    <button data-sample="short">自己试选</button>
-    <button data-sample="long">长文</button>
-    <button data-sample="shelf">书架</button>
-  </div>
-</header>
-<div id="versions" role="group" aria-label="切换设计"></div>
-<div class="layouts"></div>
-<footer>点来源可试选模拟原站文字。没有选文时点书签，可粘贴原文或查看摘录。切换场景会重置示例，数据只保留在当前页面。</footer>
-</main>
-<script src="review.js"></script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inspiration · 摘录试读</title></head>
+<body>
+<a href="home.html?view=read">进入阅读页</a>
+<script>
+const target=new URL('home.html',location.href);
+target.searchParams.set('view','read');
+target.searchParams.set('scene',new URLSearchParams(location.search).get('scene')||'1');
+location.replace(target);
+</script>
 </body>
 </html>

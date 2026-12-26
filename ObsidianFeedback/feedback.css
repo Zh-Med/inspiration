@@ -101,12 +101,6 @@ html:not([data-glass="original"]) #calendar-button[aria-expanded=true],
 }
 ::selection {color:#fff6e7;background:#7a603e}
 ::highlight(excerpt) {color:#fff4db;background:#624b2f}
-::highlight(queued) {color:#ffe6ba;background:#4b3924}
-.news-article [data-picked] {position:relative}
-.news-article [data-picked]::before {
-  content:attr(data-picked);position:absolute;left:-18px;top:7px;
-  color:#ffdc9e;font:600 11px/16px -apple-system,sans-serif;
-}
 .feedback [data-kind=save].ready svg {color:#ffdc9e}
 .clip-panel[hidden],.news-article [hidden] {display:none}
 .clip-panel,.clip-dialog {
@@ -124,28 +118,20 @@ html:not([data-glass="original"]) #calendar-button[aria-expanded=true],
   padding:6px;
   -webkit-user-select:none;user-select:none;
 }
-.clip-panel:not(.mode-a) {margin-inline:auto;inset-inline:12px;width:min(100% - 24px,410px)}
-.clip-panel.mode-a {bottom:auto;padding:0}
-.clip-panel.mode-a.below::before {bottom:auto;top:-5px}
-.clip-panel.mode-a::before {
-  content:"";position:absolute;left:50%;bottom:-5px;width:11px;height:11px;
-  background:#262629;transform:translateX(-50%) rotate(45deg);border-radius:0 0 3px;
-}
+.clip-panel {margin-inline:auto;inset-inline:12px;width:min(100% - 24px,410px)}
 .clip-panel.mode-b {padding:15px 14px 14px 20px;border-radius:26px;display:grid;grid-template-columns:1fr auto;gap:12px}
 .clip-panel.mode-b[hidden] {display:none}
 .clip-panel.mode-b .clip-x {position:absolute;top:0;right:1px}
 .clip-panel.mode-b .clip-primary {align-self:end}
-.clip-panel.mode-c {max-width:316px;justify-content:space-between}
 .clip-panel strong {font-size:16px;font-weight:500}
-.clip-panel button,.clip-dialog button,.return-reading {
+.clip-panel button,.clip-dialog button {
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   min-height:44px;min-width:44px;padding:0 16px;border-radius:99px;
   border:0;color:inherit;font:550 15px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;
   background:none;touch-action:manipulation;
 }
-.clip-panel svg,.clip-dialog svg,.return-reading svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.mode-a .clip-primary {position:relative;color:var(--warm);padding:0 19px;gap:7px}
-.clip-panel:not(.mode-a) .clip-primary,.clip-dialog .clip-primary {color:#211b13;background:var(--warm);padding-inline:19px}
+.clip-panel svg,.clip-dialog svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.clip-panel .clip-primary,.clip-dialog .clip-primary {color:#211b13;background:var(--warm);padding-inline:19px}
 .clip-panel button.clip-x,.clip-dialog button.clip-x {color:var(--quiet);padding:0}
 .clip-panel button:active,.clip-dialog button:active {opacity:.7}
 .clip-panel small,.clip-dialog small {display:block;font-size:13px;color:var(--warm)}
@@ -169,16 +155,10 @@ html:not([data-glass="original"]) #calendar-button[aria-expanded=true],
 .clip-dialog .note-preview {min-height:44dvh;font:13px/1.5 ui-monospace,monospace}
 .clip-error {color:#ffc9ab}
 .clip-error:empty {display:none}
-.source-demo {padding-top:12px}
-.source-demo small {display:block;letter-spacing:1px;font-size:11px;color:#d3c5aa;margin-top:20px}
-.source-demo h2 {font:26px/1.25 Georgia,serif}
-.source-demo p {font:20px/1.56 Georgia,serif}
-.source-demo .return-reading {padding:0;color:#ffdda3}
 @media(max-height:450px) {
   .clip-panel.mode-b {padding:9px 12px}
   .clip-text p {max-height:46px}
 }
 .has-feedback:has(.clip-panel.mode-b:not([hidden])) #main {padding-bottom:calc(var(--dock-clearance) + 182px)}
-.has-feedback:has(.clip-panel.mode-c:not([hidden])) #main {padding-bottom:calc(var(--dock-clearance) + 72px)}
 .clip-dialog .remove-local {display:flex;margin:8px auto 0;font-size:14px;color:var(--quiet)}
 .clip-dialog button:focus-visible {outline:2px solid #f6d7a7;outline-offset:-1px}

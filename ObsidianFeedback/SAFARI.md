@@ -5,10 +5,10 @@
 ## 直接粘贴
 
 1. 在 Safari 原站选中文字，点「拷贝」。
-2. 回到对应文章。清除当前选区，点左下书签，选 **Paste from original**。
-3. 核对标题、网址和粘贴的原话，点 **Save quote**。再点 **Markdown** 看同篇笔记的排列。
+2. 回到对应文章。可点 **Paste…** 或点左下书签，再选 **Paste from original**。
+3. 粘贴后核对 B 版预览中的原话，点 **Save**。手动输入时先点 **Preview**。再点左下书签和 **Markdown** 核对同篇笔记。
 
-纯文本没有可核验的网址，需要手动确认出处。原站不允许选文、内容是图片、内嵌阅读器没有提供文字等情况不自动抓取。预览内的 Example Journal 是本地样例，点击来源可在模拟原站上试选。三个窗口各自使用临时内存，刷新或切换试读场景会清空。
+纯文本没有可核验的网址，需要手动确认出处。原站不允许选文、内容是图片、内嵌阅读器没有提供文字等情况不自动抓取。预览内的 Example Journal 是本地样例，点来源后在独立标签页试选。可直接拷贝，也可用模拟网页特有的「连同出处复制」测试带网址回填。阅读页只用临时内存，刷新后清空。
 
 ## Safari 快捷指令样例
 
@@ -33,7 +33,7 @@ if (!text || !["http:", "https:"].includes(url.protocol) || url.username || url.
 
 ## 离线测试
 
-打开[选文对照](preview.html)，选「自己试选」，点左下角书签，进入 **Paste from original**。粘贴以下合成数据可测试对应文章。
+打开[阅读样例](preview.html)，点左下角书签，进入 **Paste from original**。粘贴以下合成数据可测试对应文章。
 
 ```text
 InspirationClip:{"url":"https://example.org/notes/quiet-week#monday","title":"Notes from a Quiet Week","text":"A bench in the shade changed the way people used the whole square."}

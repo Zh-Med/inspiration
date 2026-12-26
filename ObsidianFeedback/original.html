@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f2e9">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Example Journal · Original article</title>
+<style>
+*{box-sizing:border-box}
+html{color:#302d28;background:#f6f2e9;scroll-padding-bottom:100px}
+body{max-width:704px;margin:auto;padding:max(25px,env(safe-area-inset-top)) clamp(23px,6vw,48px) calc(122px + env(safe-area-inset-bottom))}
+header,footer{font:13px/1.55 -apple-system,BlinkMacSystemFont,sans-serif;color:#635e54}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #a69c8a;padding-bottom:13px}
+header strong{display:flex;gap:7px;align-items:center;font:bold 19px Georgia,serif;color:#262420;letter-spacing:-.7px}
+header svg{width:20px;color:#964826}
+h1{font:clamp(39px,7vw,58px)/1.04 Georgia,serif;letter-spacing:-.035em;margin:48px 0 17px;text-wrap:balance}
+time{color:#86482a;font:500 13px/1.5 -apple-system,sans-serif}
+#copy{margin-top:36px;font:clamp(20px,3.2vw,23px)/1.62 Georgia,serif}
+p{margin:0 0 24px}footer{margin-top:38px;border-top:1px solid #c8bfaf;padding-top:16px}
+::selection{background:#f0ce9f;color:#24170a}
+aside{display:flex;align-items:center;gap:16px;position:fixed;bottom:max(12px,env(safe-area-inset-bottom));inset-inline:12px;max-width:490px;margin:auto;padding:10px 12px 10px 18px;border-radius:26px;background:#24221ff7;color:#faf4e9;box-shadow:0 6px 26px #1f130d31,inset 0 1px 1px #fff3;font:14px/1.42 -apple-system,sans-serif}
+aside[hidden],button[hidden],textarea[hidden]{display:none}
+aside div{flex:1}
+button{font:600 14px -apple-system,sans-serif;min-height:44px;border:0;border-radius:90px;color:#271c11;background:#f8d7a5;padding:0 16px;cursor:pointer}
+textarea{width:100%;min-height:94px;font-size:16px;border:1px solid #93836a;border-radius:10px;padding:10px}
+</style>
+</head>
+<body>
+<header><strong><svg viewBox="0 0 26 28" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 24V6l11-4 11 4v18l-11-4zM13 2v18M6 9l4-1m-4 5 4-1m6-4 4 1m-4 3 4 1M2 27l11-4 11 4"/></svg>Example Journal</strong><span>Sample article</span></header>
+<article><h1></h1><time></time><div id="copy"></div></article>
+<footer lang="zh-CN">独立样例页。选中文字，用系统「拷贝」或下方的「连同出处复制」。回到 Inspiration 原来的标签页，点 Paste… 并粘贴，核对后再保存。</footer>
+<aside hidden lang="zh-CN"><div role="status">已选中原文</div><button type="button">连同出处复制</button></aside>
+<script src="../app/news-dates.js"></script>
+<script src="sample-data.js"></script>
+<script>
+(() => {
+  const {items,news,medicine,tool,tldr}=sampleData;
+  const id=new URLSearchParams(location.search).get('article')||items[0].id;
+  const item=[...items,news,medicine,tool,tldr].find(it=>it.id===id);
+  const $=s=>document.querySelector(s);
+  if(!item){$('h1').textContent='Article unavailable';return}
+  const title=item.title||item.name;
+  const url=item.originalUrl||item.url;
+  document.title=title+' · Example Journal';
+  $('h1').textContent=title;
+  $('time').textContent=item.publishedAt||item.pushedAt||'';
+  const blocks=(item.originalBlocks||[]).filter(b=>b.kind==='paragraph').map(b=>b.parts.join(''));
+  if(!blocks.length)blocks.push(item.originalAbstract||item.readmeExcerpt||item.summary||title);
+  if(item===items[0]) {
+    blocks.splice(1,0,'On Tuesday I left a page empty. By evening it held a rough map of the walk home and the name of a tree I had meant to look up for years.');
+    blocks.push('Two details can share a page without having to explain each other.');
+  }
+  for(const text of blocks) {
+    const el=document.createElement('p');el.textContent=text;$('#copy').append(el);
+  }
+  let passage='',writing=false;
+  const action=$('button'),bar=$('aside'),status=$('[role=status]');
+  document.addEventListener('selectionchange',()=>{
+    if(writing)return;
+    const s=getSelection();
+    passage=s.rangeCount && $('article').contains(s.getRangeAt(0).commonAncestorContainer)?s.toString().trim():'';
+    if(!passage){bar.hidden=true;return}
+    bar.hidden=false;action.hidden=false;
+    status.textContent='已选中原文';
+  });
+  action.onpointerdown=e=>e.preventDefault();
+  action.onclick=async()=>{
+    if(!passage)return;
+    const data='InspirationClip:'+JSON.stringify({url,title,text:passage});
+    writing=true;
+    try{
+      await navigator.clipboard.writeText(data);
+      action.hidden=true;
+      status.textContent='已复制。切回 Inspiration，点 Paste… 并粘贴。';
+    } catch {
+      // A local browser can deny clipboard writes. Keep the actual selection intact.
+      status.textContent='请用系统「拷贝」复制选文，再切回原标签页粘贴。';
+    } finally {writing=false}
+  };
+})();
+</script>
+</body>
+</html>
