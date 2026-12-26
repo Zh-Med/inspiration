@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050505">
 <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src 'self' file: data:; worker-src 'none'; object-src 'none'; form-action 'none'">
-<title>Inspiration · C · Reading controls</title>
+<title>Inspiration · Glass Study</title>
 <link rel="stylesheet" href="../app/style.css">
 <link rel="stylesheet" href="feedback.css">
+<link rel="stylesheet" href="glass.css">
 <style>html{scrollbar-width:none}</style>
 </head>
 <body>
@@ -73,95 +74,14 @@
   for (const entry of [news,medicine,tool,tldr]) entry.english=entry.title;
   window.Content = {saved:[],ensure(){},snapshot:{
     status:'ready',updatedAt:date,stories:[news,medicine],tools:[tool],bloggers:{items},
-    digests:{[date]:{updatedAt:date,items:[{eventId:news.id}]}},tldrIssues:{[date]:{date,items:[tldr]}}
+    digests:{[date]:{updatedAt:date,items:[{eventId:news.id}]}},tldrIssues:{[date]:{date,updatedAt:date,items:[tldr]}}
   }};
   window.SummaryClient = {cached:item=>item.fullSummary,lookup:async item=>item.fullSummary};
 })();
 </script>
 <script src="../app/app.js"></script>
 <script src="../app/scene.js"></script>
-<script>
-(() => {
-  const main = document.querySelector('#main');
-  const notes = new Map();
-  // The comparison opens with three sample states. A normal reader starts neutral.
-  const sampleState = new URLSearchParams(location.search).get('sample');
-  if (['saved','liked'].includes(sampleState)) {
-    for (const item of Content.snapshot.bloggers.items.slice(0,2)) {
-      notes.set(item.id,{saved:true,vote:sampleState==='liked'?'like':null,clips:[]});
-    }
-  }
-  const glyphs = {
-    save:'<path d="M5 5a2.8 2.8 0 0 1 2.8-2.8h8.4A2.8 2.8 0 0 1 19 5v15.3c0 1.18-1.22 1.77-2.13 1.13L12 18l-4.87 3.43C6.22 22.07 5 21.48 5 20.3Z"/>',
-    thumb:'<path d="M2 11.1c0-.88.72-1.6 1.6-1.6H5c.88 0 1.6.72 1.6 1.6v8.5c0 .88-.72 1.6-1.6 1.6H3.6A1.6 1.6 0 0 1 2 19.6zM8 10.1c0-.5.17-.9.51-1.23C10.7 6.7 12.21 4.65 12.67 2.4c.14-.65.51-1 1.15-1 1.79 0 2.92 1.88 2.6 4.28l-.42 3.1h3.46c2.07 0 3.29 1.34 2.98 3.17l-1.36 6.78c-.32 1.68-1.54 2.69-3.35 2.69h-4.61c-1.91 0-3.64-.38-5.12-1.18z"/>'
-  };
-  function paint() {
-    document.querySelector('.feedback')?.remove();
-    const article = main.querySelector('.news-article');
-    const item = currentReadingItem();
-    document.body.classList.toggle('has-feedback',Boolean(article && item));
-    if (!article || !item) return;
-    if (!notes.has(item.id)) notes.set(item.id,{saved:false,vote:null,clips:[]});
-    const note = notes.get(item.id);
-    article.querySelectorAll('[data-save],.clip-action').forEach(button=>button.remove());
-    const group = document.createElement('div');
-    group.className='feedback';
-    group.setAttribute('role','group');
-    group.setAttribute('aria-label','Save or rate article');
-    const actions = {};
-    for (const [kind,label] of [['save','Save'],['like','Like'],['dislike','Dislike']]) {
-      const button = actions[kind] = document.createElement('button');
-      button.type='button';
-      button.className='clip-action';
-      button.dataset.kind=kind;
-      button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24">'+(kind==='save'?glyphs.save:glyphs.thumb)+'</svg>';
-      button.setAttribute('aria-label',label);
-      button.title=label;
-      button.append(label);
-      group.append(button);
-    }
-    document.querySelector('#calendar-button').before(group);
-    function refresh() {
-      for (const [kind,button] of Object.entries(actions)) {
-        button.setAttribute('aria-pressed',kind==='save'?note.saved:note.vote===kind);
-      }
-    }
-    function selectedPassage() {
-      const selection = getSelection();
-      if (!selection?.rangeCount || selection.isCollapsed) return '';
-      const block=article.querySelector('.news-summary');
-      return block?.contains(selection.getRangeAt(0).commonAncestorContainer)?selection.toString().trim():'';
-    }
-    let pending = '';
-    actions.save.onpointerdown = ()=>{pending=selectedPassage()};
-    actions.save.onpointercancel = ()=>{pending=''};
-    actions.save.onclick = event=>{
-      const text=(event.detail && pending) || selectedPassage();
-      pending='';
-      if (text) {
-        note.saved=true;
-        note.clips.push(text);
-        getSelection().removeAllRanges();
-        toast('Passage '+note.clips.length+' saved');
-      } else {
-        note.saved=!note.saved;
-        toast(note.saved?'Bookmarked':'Bookmark removed');
-      }
-      refresh();
-    };
-    for (const kind of ['like','dislike']) actions[kind].onclick=()=>{
-      note.vote=note.vote===kind?null:kind;
-      refresh();
-    };
-    refresh();
-  }
-  // app.js replaces the article on navigation. Attach controls only to an open page.
-  new MutationObserver(paint).observe(main,{childList:true});
-  main.addEventListener('click',event=>{
-    if (event.target.closest('a[href^="https:"]')) {event.preventDefault();toast('Sample link · Layout preview')}
-  });
-  paint();
-})();
-</script>
+<script src="glass.js"></script>
+<script src="clippings.js"></script>
 </body>
 </html>

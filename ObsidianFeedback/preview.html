@@ -3,105 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Inspiration · C 版底部操作栏</title>
-<style>
-*{box-sizing:border-box}
-:root{color-scheme:dark;--sand:#f5dcad;--ink:#f3f1ea;--muted:#b3b0a9;--line:#393934;--scale:1}
-html{scrollbar-width:none}
-body{margin:0;background:#191918;color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
-main{width:fit-content;max-width:100%;margin:auto;padding:20px 24px 18px}
-nav,.heading,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
-nav{padding-bottom:17px;border-bottom:1px solid var(--line)}
-h1,h2,p{margin:0}
-h1{font-size:19px;letter-spacing:-.3px;font-weight:600}
-h1 span{margin-left:10px;font-size:14px;font-weight:400;color:var(--muted)}
-nav div{display:flex;gap:2px;background:#0f0f0e;padding:3px;border-radius:10px}
-button{color:inherit;border:0;background:none;font:inherit;cursor:pointer}
-nav button{min-width:76px;font-size:14px;min-height:32px;border-radius:7px;color:var(--muted)}
-button[aria-pressed=true]{color:#fff3dc;background:#403c34}
-button:hover,a:hover{color:var(--sand)}
-button:focus-visible,a:focus-visible{outline:2px solid var(--sand);outline-offset:3px}
-.layouts{display:flex;gap:24px}
-section{width:calc(390px * var(--scale));flex:none}
-.heading{margin:17px 3px 13px}
-h2{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:550}
-h2 b{font:500 19px/1 Georgia,serif;color:var(--sand)}
-a{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted);text-decoration:none}
-.frame{height:calc(844px * var(--scale));overflow:hidden;border-radius:calc(27px * var(--scale));outline:1px solid #474640;background:#050505}
-iframe{width:390px;height:844px;display:block;transform:scale(var(--scale));transform-origin:top left;border:0}
-footer{padding-top:16px;color:var(--muted);font-size:13px}
-#versions{display:none}
-@media(max-width:899px){
-  main{width:min(100%,414px);padding:10px 12px 14px}
-  section{margin-inline:auto}
-  nav{padding-bottom:10px;gap:4px}
-  h1{font-size:16px}
-  h1 span{display:none}
-  nav button{min-width:0;padding:0 10px}
-  #versions{display:flex;justify-content:space-between;gap:2px;margin:9px 0}
-  #versions button{flex:1;padding:8px 0;font-size:13px;border-radius:6px;min-height:42px}
-  section:not(.current){display:none}
-  .heading{display:none}
-  footer{flex-direction:column;align-items:start;gap:5px}
-}
-</style>
+<title>Inspiration · 选文收藏</title>
+<link rel="stylesheet" href="review.css">
 </head>
-<body>
+<body data-review="clips">
 <main>
-<nav aria-label="试读内容">
-  <h1>Inspiration<span>C 版 · 阅读页底部操作栏</span></h1>
-  <div>
-    <button data-route="story/blog-7a29b3c1d46688b421747efa" aria-pressed="true">短文</button>
-    <button data-route="story/blog-long" aria-pressed="false">长文</button>
-    <button data-route="bloggers" aria-pressed="false">从书架打开</button>
+<header>
+  <h1>Inspiration</h1>
+  <nav aria-label="预览项目"><a href="preview.html" aria-current="page">选文收藏</a><a href="home.html">首页玻璃</a></nav>
+  <div class="tools" role="group" aria-label="试读场景">
+    <button data-sample="selection" aria-pressed="true">选文示例</button>
+    <button data-sample="short">自己试选</button>
+    <button data-sample="long">长文</button>
+    <button data-sample="shelf">书架</button>
   </div>
-</nav>
-<div id="versions" aria-label="切换试用场景">
-  <button aria-pressed="false">未选择</button>
-  <button aria-pressed="true">已收藏</button>
-  <button aria-pressed="false">收藏并点赞</button>
-</div>
-<div class="layouts">
-  <section data-sample="empty">
-    <div class="heading"><h2>未选择</h2><a target="_blank" rel="noopener">单独看 ↗</a></div>
-    <div class="frame"><iframe title="阅读页 · 初始未选择"></iframe></div>
-  </section>
-  <section class="current" data-sample="saved">
-    <div class="heading"><h2>已收藏</h2><a target="_blank" rel="noopener">单独看 ↗</a></div>
-    <div class="frame"><iframe title="阅读页 · 初始已收藏"></iframe></div>
-  </section>
-  <section data-sample="liked">
-    <div class="heading"><h2>收藏并点赞</h2><a target="_blank" rel="noopener">单独看 ↗</a></div>
-    <div class="frame"><iframe title="阅读页 · 初始已收藏并点赞"></iframe></div>
-  </section>
-</div>
-<footer><p>上方标注初始状态。选中一句再点书签，可以连续摘录。赞与踩可以切换或撤销。</p><p>模拟文章 · 刷新重置，不写入 Obsidian</p></footer>
+</header>
+<div id="versions" role="group" aria-label="切换设计"></div>
+<div class="layouts"></div>
+<footer>点来源可试选模拟原站文字。没有选文时点书签，可粘贴原文或查看摘录。切换场景会重置示例，数据只保留在当前页面。</footer>
 </main>
-<script>
-  const layouts = [...document.querySelectorAll('section')];
-  const routes = [...document.querySelectorAll('[data-route]')];
-  const versions = [...document.querySelectorAll('#versions button')];
-  function resize() {
-    const w = document.documentElement.clientWidth;
-    const scale = w < 900 ? Math.min((w-24)/390,Math.max(.66,(innerHeight-134)/844)) : Math.min((w-98)/1170, Math.max(.68,(innerHeight-190)/844));
-    document.documentElement.style.setProperty('--scale',Math.min(1,scale));
-  }
-  function showRoute(button) {
-    for (const option of routes) option.setAttribute('aria-pressed',option===button);
-    for (const layout of layouts) {
-      const url = 'reader.html?sample='+layout.dataset.sample+'#'+button.dataset.route;
-      layout.querySelector('a').href = url;
-      layout.querySelector('iframe').src = url;
-    }
-  }
-  versions.forEach((button,i)=>button.onclick=()=>{
-    versions.forEach((option,index)=>option.setAttribute('aria-pressed',index===i));
-    layouts.forEach((layout,index)=>layout.classList.toggle('current',index===i));
-  });
-  routes.forEach(button=>button.onclick=()=>showRoute(button));
-  resize();
-  addEventListener('resize',resize);
-  showRoute(routes[0]);
-</script>
+<script src="review.js"></script>
 </body>
 </html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inspiration · 首页玻璃</title>
+<link rel="stylesheet" href="review.css">
+</head>
+<body data-review="glass">
+<main>
+<header>
+  <h1>Inspiration</h1>
+  <nav aria-label="预览项目"><a href="preview.html">选文收藏</a><a href="home.html" aria-current="page">首页玻璃</a></nav>
+  <div class="tools" role="group" aria-label="光线">
+    <button data-sample="sky" aria-pressed="true">原星空</button>
+    <button data-sample="light">侧光测试</button>
+  </div>
+  <button id="detail" aria-pressed="false">局部放大</button>
+</header>
+<div id="versions" role="group" aria-label="切换设计"></div>
+<div class="layouts"></div>
+<footer><span class="detail-help">局部放大只展示首页上半部，点「单独看」可操作完整页面。</span>在搜索框输入栏目名，或从方格进入书架。切到侧光测试可看清方格与搜索框边缘的折射，四屏使用相同测试光。</footer>
+</main>
+<script src="review.js"></script>
+</body>
+</html>

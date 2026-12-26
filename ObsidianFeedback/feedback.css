@@ -1,17 +1,14 @@
-/* The dock and the existing calendar sit above the article's stacking context. */
-.news-reading.has-feedback {
-  min-height: 100dvh;
-  --dock-width: min(86.4vw, 374px, calc(100vw - 2 * max(12px, env(safe-area-inset-left), env(safe-area-inset-right))));
-  --dock-height: clamp(56px, 15.4vw, 66px);
-  --dock-gap: clamp(8px, 2.1vw, 10px);
-  --dock-edge: calc((100% - var(--dock-width)) / 2);
-  --dock-bottom: max(26px, env(safe-area-inset-bottom));
-  --dock-clearance: calc(var(--dock-height) + var(--dock-bottom) + 18px);
-  --dock-ink: #bd49f3;
+/* Leave the fixed calendar anchored by app/style.css on every route. */
+body {
+  --dock-height: 50px;
+  --dock-bottom: calc(24px + env(safe-area-inset-bottom));
+  --dock-edge: max(20px, env(safe-area-inset-left));
+  --dock-clearance: calc(var(--dock-height) + var(--dock-bottom) + 20px);
+  --vote-width: clamp(112px, 32vw, 132px);
 }
-
+.news-reading.has-feedback { min-height: 100dvh }
 .has-feedback #main { padding-bottom: var(--dock-clearance) }
-html:has(.has-feedback) { scroll-padding-bottom: calc(108px + env(safe-area-inset-bottom)) }
+html:has(.has-feedback) { scroll-padding-bottom: calc(102px + env(safe-area-inset-bottom)) }
 .news-reading.has-feedback::after {
   content: "";
   pointer-events: none;
@@ -19,104 +16,169 @@ html:has(.has-feedback) { scroll-padding-bottom: calc(108px + env(safe-area-inse
   inset: auto 0 0;
   z-index: 59;
   height: calc(var(--dock-clearance) + 14px);
-  background: linear-gradient(transparent, rgb(5 5 5 / 20%) 12%, rgb(5 5 5 / 81%) 36%, rgb(5 5 5 / 97%) 75%, #050505);
+  background: linear-gradient(transparent, rgb(5 5 5 / 25%) 12%, rgb(5 5 5 / 86%) 37%, #050505 83%);
   box-shadow: none;
 }
 .has-feedback #toast { z-index: 62; bottom: var(--dock-clearance) }
-.has-feedback #news-calendar {
-  right: var(--dock-edge);
-  bottom: calc(var(--dock-clearance) - 7px);
-  max-height: calc(100dvh - var(--dock-clearance) - env(safe-area-inset-top));
-  transform-origin: calc(100% - var(--dock-height) / 2) 100%;
+#news-calendar {
+  color: #fafafa;
+  background: rgb(18 18 18 / 97%);
+  border-color: #393939;
 }
-@media (max-width: 360px) {
-  /* The compact calendar already fills all but 8px on each side. */
-  .has-feedback #news-calendar {
-    right: 8px;
-    transform-origin: calc(100% + 8px - var(--dock-edge) - var(--dock-height) / 2) 100%;
+.feedback {
+  pointer-events: none;
+  position: fixed;
+  inset: auto 0 var(--dock-bottom);
+  height: var(--dock-height);
+  z-index: 60;
+}
+.feedback [data-kind=save] {
+  position: absolute;
+  left: var(--dock-edge);
+  width: var(--dock-height);
+  height: 100%;
+}
+.feedback .vote-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: var(--vote-width);
+  height: 100%;
+  margin: auto;
+}
+/* Geometry stays the same across glass samples. */
+html:not([data-glass="original"]) #calendar-button,
+.feedback [data-kind=save],
+.feedback .vote-actions {
+  pointer-events: auto;
+  border: 0;
+  border-radius: 999px;
+}
+.feedback .clip-action {
+  min-height: 44px;
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: #fafafa;
+  padding: 0;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.feedback .clip-action svg,
+html:not([data-glass="original"]) #calendar-button svg {
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+  filter: none;
+}
+.feedback [data-kind=dislike] svg { transform: rotate(180deg) }
+.feedback .clip-action[aria-pressed=true] svg { fill: currentColor }
+html:not([data-glass="original"]) #calendar-button[aria-expanded=true],
+.feedback [data-kind=save][aria-pressed=true] { background-color: #262626 }
+.feedback .clip-action:active, html:not([data-glass="original"]) #calendar-button:active { background-color: #333 }
+.feedback .clip-action:focus-visible, html:not([data-glass="original"]) #calendar-button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .feedback .vote-actions, .feedback [data-kind=save], html:not([data-glass="original"]) #calendar-button, .has-feedback #news-calendar {
+    background: #161616;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 0 0 1.5px #939393;
   }
 }
 
-/* A fine bright rim against a softened, translucent grey body. */
-.has-feedback .feedback,
-.has-feedback #calendar-button {
-  position: fixed;
-  bottom: var(--dock-bottom);
-  z-index: 60;
-  height: var(--dock-height);
-  border: 0;
-  border-radius: 999px;
-  color: white;
-  background:
-    linear-gradient(118deg, rgb(255 255 255 / 5%), transparent 34%, rgb(255 255 255 / 3%) 76%, transparent),
-    rgb(185 185 187 / 70%);
-  -webkit-backdrop-filter: blur(17px) saturate(135%);
-  backdrop-filter: blur(17px) saturate(135%);
-  box-shadow:
-    inset 0 0 0 1.15px rgb(255 255 255 / 36%),
-    inset 0 1.25px 1.4px rgb(255 255 255 / 45%),
-    inset 0 -1px 1.5px rgb(255 255 255 / 21%),
-    0 3px 12px rgb(0 0 0 / 19%);
+/* The comparison uses real selectable text. The staged example clears on first contact. */
+.news-article, .news-article :is(h1,h2,p,time,span,a,li,blockquote,pre) {
+  -webkit-user-select:text;
+  user-select:text;
 }
-.has-feedback #calendar-button {
-  width: var(--dock-height);
-  right: var(--dock-edge);
+::selection {color:#fff6e7;background:#7a603e}
+::highlight(excerpt) {color:#fff4db;background:#624b2f}
+::highlight(queued) {color:#ffe6ba;background:#4b3924}
+.news-article [data-picked] {position:relative}
+.news-article [data-picked]::before {
+  content:attr(data-picked);position:absolute;left:-18px;top:7px;
+  color:#ffdc9e;font:600 11px/16px -apple-system,sans-serif;
 }
-.has-feedback #calendar-button svg { width: 23px; height: 23px; stroke-width: 2.15; filter: none }
-.has-feedback #calendar-button[aria-expanded=true] { background-color: rgb(205 205 208 / 82%); color: var(--dock-ink) }
-.has-feedback .feedback {
-  left: var(--dock-edge);
-  width: calc(var(--dock-width) - var(--dock-height) - var(--dock-gap));
-  display: grid;
-  grid-template-columns: 1.12fr 1fr 1.12fr;
-  padding: 4px;
-  gap: 2px;
+.feedback [data-kind=save].ready svg {color:#ffdc9e}
+.clip-panel[hidden],.news-article [hidden] {display:none}
+.clip-panel,.clip-dialog {
+  --warm:#ffdda3;
+  --quiet:#cac6c0;
+  color:#fffdf8;
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,sans-serif;
+  overflow-wrap:anywhere;
+  color-scheme:dark;
 }
-.feedback .clip-action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 3px;
-  padding: 1px 0 0;
-  min-height: 44px;
-  border-radius: inherit;
-  color: inherit;
-  font-size: clamp(11px, 2.95vw, 12px);
-  font-weight: 600;
-  letter-spacing: .01em;
-  line-height: 1.12;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 18%);
-  -webkit-user-select: none;
-  user-select: none;
-  touch-action: manipulation;
+.clip-panel {
+  display:flex;align-items:center;gap:8px;position:fixed;z-index:61;
+  bottom:var(--dock-clearance);
+  border-radius:30px;
+  padding:6px;
+  -webkit-user-select:none;user-select:none;
 }
-.feedback .clip-action svg {
-  width: 21px;
-  height: 21px;
-  fill: currentColor;
-  stroke: none;
+.clip-panel:not(.mode-a) {margin-inline:auto;inset-inline:12px;width:min(100% - 24px,410px)}
+.clip-panel.mode-a {bottom:auto;padding:0}
+.clip-panel.mode-a.below::before {bottom:auto;top:-5px}
+.clip-panel.mode-a::before {
+  content:"";position:absolute;left:50%;bottom:-5px;width:11px;height:11px;
+  background:#262629;transform:translateX(-50%) rotate(45deg);border-radius:0 0 3px;
 }
-.feedback [data-kind=dislike] svg { transform: rotate(180deg) }
-.feedback .clip-action[aria-pressed=true] {
-  color: var(--dock-ink);
-  background: linear-gradient(150deg, rgb(255 255 255 / 26%), rgb(255 255 255 / 31%));
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 41%),
-    inset 1px 1.3px 1.4px rgb(255 255 255 / 72%),
-    inset 0 -1.5px 2px rgb(55 55 58 / 26%),
-    0 0 1px 1px rgb(36 36 38 / 20%);
-  text-shadow: 0 .5px 0 rgb(255 255 255 / 18%);
+.clip-panel.mode-b {padding:15px 14px 14px 20px;border-radius:26px;display:grid;grid-template-columns:1fr auto;gap:12px}
+.clip-panel.mode-b[hidden] {display:none}
+.clip-panel.mode-b .clip-x {position:absolute;top:0;right:1px}
+.clip-panel.mode-b .clip-primary {align-self:end}
+.clip-panel.mode-c {max-width:316px;justify-content:space-between}
+.clip-panel strong {font-size:16px;font-weight:500}
+.clip-panel button,.clip-dialog button,.return-reading {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;min-width:44px;padding:0 16px;border-radius:99px;
+  border:0;color:inherit;font:550 15px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;
+  background:none;touch-action:manipulation;
 }
-.feedback .clip-action:focus-visible { outline: 2px solid white; outline-offset: -2px }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .has-feedback .feedback, .has-feedback #calendar-button {
-    background: #454549;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .feedback .clip-action[aria-pressed=true], .has-feedback #calendar-button[aria-expanded=true] {
-    color: #681091;
-    background: #f0e2fa;
-  }
+.clip-panel svg,.clip-dialog svg,.return-reading svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mode-a .clip-primary {position:relative;color:var(--warm);padding:0 19px;gap:7px}
+.clip-panel:not(.mode-a) .clip-primary,.clip-dialog .clip-primary {color:#211b13;background:var(--warm);padding-inline:19px}
+.clip-panel button.clip-x,.clip-dialog button.clip-x {color:var(--quiet);padding:0}
+.clip-panel button:active,.clip-dialog button:active {opacity:.7}
+.clip-panel small,.clip-dialog small {display:block;font-size:13px;color:var(--warm)}
+.clip-text p {margin:6px 0 0;font:17px/1.36 Georgia,serif;max-height:min(19dvh,96px);overflow:auto;white-space:pre-line}
+.clip-dialog {
+  margin:auto auto max(14px,env(safe-area-inset-bottom));
+  padding:16px 20px 24px;width:min(100% - 24px,450px);max-height:80dvh;
+  overflow:auto;border:0;border-radius:28px;scrollbar-width:thin;
 }
+.clip-dialog::backdrop {background:rgb(0 0 0 / .46)}
+.clip-head,.note-actions {display:flex;align-items:center;justify-content:space-between}
+.clip-dialog h2 {font:600 18px/1.2 -apple-system,sans-serif;margin:0}
+.clip-dialog h3 {margin:12px 0 5px;font:23px/1.2 Georgia,serif}
+.clip-dialog .clip-source,.clip-dialog .preview-only {color:var(--quiet);font-size:12px}
+.clip-dialog .preview-only {margin:14px 0 0;text-align:center}
+.clip-dialog blockquote,.clip-help {margin:18px 0 0;padding:13px 0 0;border:0;border-top:1px solid #ffffff25}
+.clip-dialog blockquote p {margin:5px 0;white-space:pre-line}
+.note-actions {margin-top:18px;flex-wrap:wrap;gap:4px}
+.clip-dialog .clip-link {color:var(--warm);padding:0 4px}
+.clip-dialog textarea {margin-top:18px;border:1px solid #ffffff38;border-radius:14px;width:100%;resize:vertical;padding:12px;color:#fff;background:#06060680;font:16px/1.45 -apple-system,sans-serif;min-height:124px}
+.clip-dialog .note-preview {min-height:44dvh;font:13px/1.5 ui-monospace,monospace}
+.clip-error {color:#ffc9ab}
+.clip-error:empty {display:none}
+.source-demo {padding-top:12px}
+.source-demo small {display:block;letter-spacing:1px;font-size:11px;color:#d3c5aa;margin-top:20px}
+.source-demo h2 {font:26px/1.25 Georgia,serif}
+.source-demo p {font:20px/1.56 Georgia,serif}
+.source-demo .return-reading {padding:0;color:#ffdda3}
+@media(max-height:450px) {
+  .clip-panel.mode-b {padding:9px 12px}
+  .clip-text p {max-height:46px}
+}
+.has-feedback:has(.clip-panel.mode-b:not([hidden])) #main {padding-bottom:calc(var(--dock-clearance) + 182px)}
+.has-feedback:has(.clip-panel.mode-c:not([hidden])) #main {padding-bottom:calc(var(--dock-clearance) + 72px)}
+.clip-dialog .remove-local {display:flex;margin:8px auto 0;font-size:14px;color:var(--quiet)}
+.clip-dialog button:focus-visible {outline:2px solid #f6d7a7;outline-offset:-1px}
