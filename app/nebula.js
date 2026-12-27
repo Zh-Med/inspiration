@@ -15,7 +15,7 @@
   const haze=document.createElement('canvas');
   haze.width=haze.height=0;
   const mist=haze.getContext('2d',{alpha:false,willReadFrequently:true});
-  let wallWidth=0,wallBuilds=0;
+  let wallWidth=0,wallBuilds=0,gpu=null,knots=null;
   let width=0,height=0,size=0,panes=[],ready=false,builds=0;
   if(!brush)return;
   let focal=0,vx=0,vy=0,travel=0,visible=0;
@@ -92,10 +92,14 @@
 
   // The upper half holds a detailed dust lane. Four smaller clouds share
   // the lower half. A single four-row scratch buffer bounds peak memory.
-  function bake(){
-    const stripe=brush.createImageData(size,4),data=stripe.data;
+  let atlasRow=0,stripe=null,cloudStart=-1,cloudGain=1;
+  function bake(until=Infinity){
+    stripe??=brush.createImageData(size,4);
+    const data=stripe.data;
     const slice=size*.75;
-    for(let row=0;row<atlas.height;row+=4){
+    const stop=until===Infinity?size*1.5:min(size*1.5,atlasRow+32);
+    while(atlasRow<stop){
+      const row=atlasRow;
       for(let j=0;j<4;j++){
         const near=row+j<slice;
         const rowSize=near?slice:slice/2;
@@ -107,27 +111,39 @@
           const f=vertical*fade((.5-abs(x))/.13);
           sample(x,y,near?0:1+floor(i/colSize)+2*floor((row+j-slice)/rowSize));
           const k=4*(j*size+i);
+          if(gpu){
+            data[k]=red*f;data[k+1]=green*f;data[k+2]=blue*f;
+            continue;
+          }
           const peak=max(.001,red,green,blue);
           data[k]=red*167/peak;data[k+1]=green*167/peak;data[k+2]=blue*167/peak;
           data[k+3]=peak*f*255/167;
         }
       }
-      brush.putImageData(stripe,0,row);
+      if(gpu)gpu.upload(false,row,data);
+      else brush.putImageData(stripe,0,row);
+      atlasRow+=4;
+      if(until!==Infinity&&performance.now()>=until)break;
     }
-    builds++;
+    if(atlasRow===size*1.5){stripe=null;builds++}
   }
-  function measure(w,h,cards,dpr,savedPixels=0){
+  function release(){
+    if(gpu)gpu.release();
+    if(atlas.width)atlas.width=atlas.height=0;
+    if(wall.width)wall.width=wall.height=0;
+    size=wallWidth=row=atlasRow=0;strip=stripe=knots=null;builtPass=-1;cloudStart=-1;cloudGain=1;
+  }
+  function measure(w,h,cards,dpr,savedPixels=0,renderer=null,starCount=0){
     width=w;height=h;
+    if(renderer!==gpu){release();gpu=renderer;lensKey='';lenses=[]}
     const input=document.querySelector('body.collections-view > .app .collection-search');
     if(!input||solid.matches){
       // Reuse the dust samples when returning from a shelf. Release the
       // atlas while reading, where the full-size star canvas is in use.
       ready=false;panes=[];lenses=[];lensKey='';
       if(haze.width)haze.width=haze.height=0;
-      if(solid.matches||document.body.classList.contains('news-reading')){
-        if(size)atlas.width=atlas.height=size=0;
-        if(wall.width){wall.width=wall.height=0;strip=null}
-      }
+      if(solid.matches||document.body.classList.contains('news-reading'))release();
+      if(gpu&&document.body.classList.contains('collections-view'))gpu.configure(dpr,0,0,[],starCount);
       return;
     }
     ready=true;
@@ -139,6 +155,16 @@
     const rects=[input.getBoundingClientRect(),...cards.map(c=>c.rect)];
     panes=rects.map((p,i)=>({left:p.left,right:p.right,top:p.top,bottom:p.bottom,
       r:min(p.height/2,p.width/2,i?max(16,min(w*.049,22)):99)}));
+    if(gpu){
+      const calendar=document.querySelector('#calendar-button').getBoundingClientRect();
+      const glass=calendar.width?[...panes,{left:calendar.left,top:calendar.top,right:calendar.right,
+        bottom:calendar.bottom,r:calendar.width/2,calendar:true}]:panes;
+      const ww=16*floor(min(512,sqrt(max(0,savedPixels-Math.round(w*dpr*.5)*Math.round(h*dpr*.5))*1.6))/16);
+      if(wallWidth!==ww){wallWidth=ww;strip=null;row=0}
+      size=208;knots??=[];
+      gpu.configure(dpr,size,wallWidth,glass,starCount);
+      return;
+    }
     prepareLenses(dpr);
     // Even the temporary stripe and the noise table fit inside the old pixel budget.
     const used=lenses.reduce((n,l)=>n+4*l.w*l.h+l.map.byteLength+l.shine.byteLength+l.samples.byteLength,0);
@@ -154,10 +180,10 @@
     const diffuse=haze.width*haze.height;
     const spare=max(0,min(savedPixels,free*.93)-diffuse);
     wallWidth=pigment?16*floor(min(512,sqrt(spare*1.6))/16):0;
-    if(wall.width&&wall.width!==wallWidth)wall.width=wall.height=0;
+    if(wall.width&&wall.width!==wallWidth){wall.width=wall.height=0;strip=null}
     const n=16*floor(min(savedPixels?208:304,sqrt(max(0,free*.93-diffuse-wallWidth**2/2)/1.5))/16);
     if(size===n)return;
-    size=n;atlas.width=size;atlas.height=size*1.5;
+    atlasRow=0;size=n;atlas.width=size;atlas.height=size*1.5;
     if(size)bake();
   }
 
@@ -166,7 +192,7 @@
   function atmosphere(z){
     return fade((z-.25)/.59)*fade((4.25-z)/2.32);
   }
-  function patch(ctx,tile,x,y,z,r,angle,opacity,stretch=1){
+  function patch(ctx,tile,x,y,z,r,rotation,opacity,stretch,rotationY){
     const alpha=opacity*atmosphere(z);
     if(alpha<.006)return;
     const k=focal/z,w=r*k,h=w*stretch;
@@ -175,14 +201,15 @@
     if(px+extent<0||py+extent<0||px-extent>width||py-extent>height)return;
     const sw=tile?size/2:size,sh=sw*.75;
     const sx=tile?(tile-1)%2*sw:0,sy=tile?(2+floor((tile-1)/2))*sh:0;
-    ctx.save();ctx.translate(px,py);ctx.rotate(angle);ctx.globalAlpha=alpha;
+    if(gpu){gpu.patch(px,py,w,h,rotation,rotationY,alpha*cloudGain,sx,sy,sw,sh);visible++;return}
+    ctx.save();ctx.translate(px,py);ctx.rotate(rotation);ctx.globalAlpha=alpha;
     ctx.drawImage(atlas,sx,sy,sw,sh,-w/2,-h/2,w,h);
     ctx.restore();visible++;
   }
 
   // These knots have independent world-space positions and radii. Some pass
   // to the left of the observer while others remain behind the vanishing point.
-  function nebula(ctx,id,z,x,y,roll){
+  function nebula(ctx,id,z,x,y,roll,cache){
     const shape=(id%5+5)%5;
     const ca=cos(roll),sa=sin(roll);
     const extent=.87+.29*random(id,7);
@@ -192,28 +219,42 @@
         shape===2 ? .42*abs(u):shape===3 ? .2*cos(6*u):-.24*sin(4*u);
       const across=u+.12*(random(id,j+60)-.5);
       const up=bend+.2*(random(id,j+90)-.5);
-      const depth=z+u*.91+.22*(random(id,j+34)-.5);
+      const dz=.22*(random(id,j+34)-.5);
       const a=x+extent*(ca*across-sa*up),b=y+extent*(sa*across+ca*up);
       const tile=(j===0||j===2)?shape:1+floor(random(id,j+23)*4);
       const radius=j===0?1.59:.44+.62*random(id,j+104);
       const alpha=j===0 ? .9:(.22+.36*random(id,j+72))*(1-abs(u)*.49);
-      patch(ctx,tile,a,b,depth,radius,roll+(j===0?0:random(id,j+42)*1.9-.95),alpha,.71+.29*random(id,j+15));
+      const angle=roll+(j===0?0:random(id,j+42)*1.9-.95),stretch=.71+.29*random(id,j+15);
+      if(cache)cache.set([tile,a,b,u*.91+dz,radius,cos(angle),alpha,stretch,sin(angle)],(5-j)*9);
+      else patch(ctx,tile,a,b,z+u*.91+dz,radius,angle,alpha,stretch);
     }
   }
 
   function paintClouds(ctx,t){
     visible=0;
-    if(!ready||!size)return;
+    if(!ready||!size||!cloudGain)return;
     travel=t*.12;
     const mid=Math.round(travel/1.86);
     for(let id=mid+2;id>=mid-2;id--){
       const z=1.52+(distance(id)-travel);
       if(z<-.65||z>5.6)continue;
-      const side=id%2?-.11:.26;
-      const x=id===0 ? .22:side+.33*(random(id,3)-.35);
-      const y=id===0?-.354:(id%3===1 ? .32:-.39)+.25*(random(id,9)-.5);
-      const roll=id===0?-.077:(random(id,5)-.5)*2.85;
-      nebula(ctx,id,z,x,y,roll);
+      // Five consecutive ids can be visible. Reuse their fixed geometry
+      // and rotation, advancing just the perspective and density each tick.
+      const slot=(id%5+5)%5;
+      const entry=gpu?(knots[slot]??={id:null,data:new Float32Array(10*9)}):null;
+      if(entry?.id!==id){
+        const side=id%2?-.11:.26;
+        const x=id===0 ? .22:side+.33*(random(id,3)-.35);
+        const y=id===0?-.354:(id%3===1 ? .32:-.39)+.25*(random(id,9)-.5);
+        const roll=id===0?-.077:(random(id,5)-.5)*2.85;
+        nebula(ctx,id,z,x,y,roll,entry?.data);
+        if(entry)entry.id=id;
+      }
+      if(entry){
+        const a=entry.data;
+        for(let i=0;i<a.length;i+=9)
+          patch(ctx,a[i],a[i+1],a[i+2],z+a[i+3],a[i+4],a[i+5],a[i+6],a[i+7],a[i+8]);
+      }
     }
   }
 
@@ -235,6 +276,7 @@
   function glow(x,y,depth,r,rgb,a,core=0){
     const [u,v,k]=at(x,y,depth),radius=k*r;
     if(radius<.1||u+radius<0||u-radius>width||v+radius<0||v-radius>height)return;
+    if(gpu){gpu.halo(u,v,radius,rgb,a,min(3.1,k*core),strength);return}
     const g=ctx.createRadialGradient(u,v,0,u,v,radius);
     for(const [p,m] of halo)g.addColorStop(p,color(rgb,a*m));
     ctx.fillStyle=g;ctx.fillRect(u-radius,v-radius,radius*2,radius*2);
@@ -246,9 +288,11 @@
 
   // One reusable set of projected cross sections. Integrate a sparse stack
   // of progressively thinner scattering layers and taper along the dust.
-  const N=84,edges=new Float32Array((N+1)*4);
+  const N=84;
+  let edges;
   const grain=(x,p)=>.43*sin(x*.046+p)+.26*sin(x*.093+2*p)+.20*cos(x*.164-3*p)+.11*sin(x*.34+p);
   function veil(x0,x1,curve,depth,rgb,gain,levels=10,fall=.5){
+    edges??=new Float32Array((N+1)*4);
     for(let i=0;i<=N;i++){
       const x=x0+(x1-x0)*i/N;
       let y,r,d;
@@ -308,23 +352,23 @@
     const a=.52*noise(x,y)+.27*noise(1.68*x-1.26*y,1.26*x+1.68*y);
     return a+.14*noise(4.1*x+1.72*y,4.1*y-1.72*x)+.07*noise(9.1*y,9.1*x);
   }
-  function bakeWall(rows){
-    if(wall.width!==wallWidth){
-      wall.width=wallWidth;wall.height=wallWidth/2;
+  function bakeWall(rows,until=Infinity){
+    if(!strip||strip.width!==wallWidth){
+      if(!gpu){wall.width=wallWidth;wall.height=wallWidth/2}
       strip=pigment.createImageData(wallWidth,4);
       row=0;
     }
     if(builtPass!==pass){row=0;builtPass=pass}
-    if(row>=wall.height)return;
-    const unit=span/wall.width,end=min(wall.height,row+rows);
+    if(row>=wallWidth/2)return;
+    const unit=span/wallWidth,end=min(wallWidth/2,row+rows);
     const {sky,gas,dust:shade,edge,coast,name}=front;
     const data=strip.data;
     const drift=23*sin(phase),salt=order[pass%order.length]*11+phase;
-    for(;row<end;row+=4){
+    while(row<end){
       for(let j=0;j<4;j++){
         const y=(row+j+.5)*unit-164;
         const vertical=fade((160-abs(y+4))/58);
-        for(let i=0;i<wall.width;i++){
+        for(let i=0;i<wallWidth;i++){
           const x=(i+.5)*unit-320;
           const u=x*.018+salt,v=y*.021;
           const swirl=turbulence(u,v+19)-.5;
@@ -344,7 +388,7 @@
           const cool=gauss((d+36)/47)*(.09+.22*fold+.12*(1-depth));
           let dusty=gauss((d-34)/48)*(.1+.3*depth)*(.65+.35*fold);
           if(name==='fork')dusty+=.33*gauss((crease-64*gauss((x-47)/143))/14)*(.3+fold);
-          const at=(j*wall.width+i)*4;
+          const at=(j*wallWidth+i)*4;
           for(let c=0;c<3;c++){
             const radiance=warm*gas[c]+cool*sky[c]+dusty*shade[c]+knots*edge[c];
             data[at+c]=light*radiance/(1+.0028*radiance);
@@ -352,16 +396,22 @@
           data[at+3]=255;
         }
       }
-      pigment.putImageData(strip,0,row);
+      if(gpu)gpu.upload(true,row,data);
+      else pigment.putImageData(strip,0,row);
+      row+=4;
+      if(until!==Infinity&&performance.now()>=until)break;
     }
-    if(row===wall.height)wallBuilds++;
+    if(row===wallWidth/2)wallBuilds++;
   }
   function ridge(){
     const k=focal/(scale*z);
-    ctx.save();
-    ctx.transform(ca*k,sa*k,-sa*k,ca*k,vx+cx*k,vy+cy*k);
-    ctx.drawImage(wall,-320,-164,span,span/2);
-    ctx.restore();
+    if(gpu)gpu.front(vx+(cx+sa*4)*k,vy+(cy-ca*4)*k,span*k,span*k/2,ca,sa,strength);
+    else{
+      ctx.save();
+      ctx.transform(ca*k,sa*k,-sa*k,ca*k,vx+cx*k,vy+cy*k);
+      ctx.drawImage(wall,-320,-164,span,span/2);
+      ctx.restore();
+    }
     const [x,y]=front.source;
     glow(x,y,-6,123,front.sky,.45,1.06);
     glow(x+15,y+5+9*sin(phase),-4,34,white,.35,.74);
@@ -379,6 +429,7 @@
     if(strength<.002)return 0;
     place(x,y,tilt);
     ctx=c;
+    if(gpu){draw(brushes);return strength}
     ctx.save();
     ctx.globalCompositeOperation='lighter';
     ctx.globalAlpha=strength;
@@ -410,27 +461,42 @@
     phase=pass?variation(pass+slot+41)*Math.PI*2:0;
     selected=pass;
   }
-  function paint(ctx,t){
-    const dust=haze.width?mist:ctx;
-    dust.fillStyle='#030405';dust.fillRect(0,0,width,height);
-    paintClouds(dust,t);
-    if(haze.width)ctx.drawImage(haze,0,0,width,height);
-    if(!ready||!size||!wallWidth){wallLight=0;return}
+  // Spend spare refreshes on small stripes, never a whole texture in a
+  // moving frame. A still image is drawn once and needs both maps up front.
+  function prepare(t){
+    if(!ready||!size)return;
     // Reading can advance the shared star clock while the homepage is hidden.
     while(t>peak+7.6){
       pass++;
       peak+=15.5+variation(pass+8)*6;
     }
     if(selected!==pass)encounter();
+    if(atlasRow<size*1.5){
+      bake(reduced.matches?Infinity:performance.now()+2);
+      if(atlasRow<size*1.5)return;
+      cloudStart=t;
+      if(!reduced.matches)return;
+    }
+    if(wallWidth&&(builtPass!==pass||!strip||row<wallWidth/2)){
+      if(reduced.matches)bakeWall(wallWidth/2);
+      else if(gpu)bakeWall(16,performance.now()+2);
+      else bakeWall(32);
+      if(row===wallWidth/2)readyAt=t;
+    }
+  }
+  function paint(ctx,t){
+    prepare(t);
+    const dust=haze.width?mist:ctx;
+    if(gpu){
+      gpu.begin();
+      cloudGain=atlasRow<size*1.5?0:reduced.matches?1:fade((t-cloudStart)/.18);
+    }else{dust.fillStyle='#030405';dust.fillRect(0,0,width,height)}
+    paintClouds(dust,t);
+    if(haze.width)ctx.drawImage(haze,0,0,width,height);
+    if(!ready||!size||!wallWidth){wallLight=0;return}
     const age=reduced.matches?0:t-peak;
     next=max(0,-age-7.5);
-    // Reuse one bitmap. Prepare it over several frames and reveal only
-    // completed gas, including on first load and after returning from reading.
-    if(builtPass!==pass||!wall.width||row<wall.height){
-      bakeWall(reduced.matches?wallWidth/2:32);
-      if(row<wall.height){wallLight=0;return}
-      readyAt=t;
-    }
+    if(builtPass!==pass||row<wallWidth/2){wallLight=0;return}
     if(next){wallLight=0;return}
     const x=67+(pass?54*(variation(pass+16)-.5):0);
     const y=-174+(pass?67*(variation(pass+37)-.5):0);
@@ -488,6 +554,7 @@
     }).filter(Boolean);
   }
   function finish(ctx){
+    if(gpu){gpu.finish();return}
     if(!ready)return;
     for(const {x0,y0,w,h,map,shine,count,samples,opacity} of lenses){
       const area=ctx.getImageData(x0,y0,w,h);
@@ -525,8 +592,9 @@
     if(!surface||surface.contains(e.relatedTarget))return;
     surface.style.removeProperty('--px');surface.style.removeProperty('--py');
   });
-  window.InspirationNebula={measure,paint,paintClouds,illuminate,finish,
-    stats:()=>({nebula:ready&&size>0,builds,travel,visible,vx,vy,wallLight:ready?wallLight:0,wallPass:pass,wallBytes:edges.byteLength+(strip?.data.byteLength||0),lenses:panes.length,lightPixels:atlas.width*atlas.height,
-      wallBuilds,wallStyle:front.name,wallWait:next,wallPeak:peak,wallPixels:wall.width*wall.height,hazePixels:haze.width*haze.height,
+  window.InspirationNebula={measure,prepare,paint,paintClouds,illuminate,finish,
+    stats:()=>({nebula:ready&&size>0,builds,travel,visible,vx,vy,wallLight:ready?wallLight:0,wallPass:pass,wallBytes:(edges?.byteLength||0)+(strip?.data.byteLength||0)+(stripe?.data.byteLength||0),lenses:panes.length,lightPixels:size*size*1.5,
+      wallBuilds,wallStyle:front.name,wallWait:next,wallPeak:peak,wallPixels:gpu?wallWidth*wallWidth/2:wall.width*wall.height,hazePixels:haze.width*haze.height,
+      knotBytes:knots?.reduce((sum,k)=>sum+k.data.byteLength,0)||0,
       stripBytes:lenses.reduce((n,l)=>n+l.w*l.h*4,0),mapBytes:lenses.reduce((n,l)=>n+l.map.byteLength+l.shine.byteLength+l.samples.byteLength,0)})};
 })();
