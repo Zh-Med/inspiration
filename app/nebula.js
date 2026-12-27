@@ -8,7 +8,14 @@
   const fade=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
   const atlas=document.createElement('canvas');
   atlas.width=atlas.height=0;
-  const brush=atlas.getContext('2d');
+  const brush=atlas.getContext('2d',{willReadFrequently:true});
+  const wall=document.createElement('canvas');
+  wall.width=wall.height=0;
+  const pigment=wall.getContext('2d',{willReadFrequently:true});
+  const haze=document.createElement('canvas');
+  haze.width=haze.height=0;
+  const mist=haze.getContext('2d',{alpha:false,willReadFrequently:true});
+  let wallWidth=0,wallBuilds=0;
   let width=0,height=0,size=0,panes=[],ready=false,builds=0;
   if(!brush)return;
   let focal=0,vx=0,vy=0,travel=0,visible=0;
@@ -109,13 +116,21 @@
     }
     builds++;
   }
-  function measure(w,h,cards,dpr){
+  function measure(w,h,cards,dpr,savedPixels=0){
+    width=w;height=h;
     const input=document.querySelector('body.collections-view > .app .collection-search');
     if(!input||solid.matches){
-      if(ready){ready=false;panes=[];lenses=[];lensKey='';atlas.width=atlas.height=size=0}
+      // Reuse the dust samples when returning from a shelf. Release the
+      // atlas while reading, where the full-size star canvas is in use.
+      ready=false;panes=[];lenses=[];lensKey='';
+      if(haze.width)haze.width=haze.height=0;
+      if(solid.matches||document.body.classList.contains('news-reading')){
+        if(size)atlas.width=atlas.height=size=0;
+        if(wall.width){wall.width=wall.height=0;strip=null}
+      }
       return;
     }
-    ready=true;width=w;height=h;
+    ready=true;
     // With star.x += .018 dt, star.y += .004 dt and star.z -= .12 dt,
     // these are the exact vanishing point and focal length of app/scene.js.
     focal=max(w,h)*.62;
@@ -129,7 +144,18 @@
     const used=lenses.reduce((n,l)=>n+4*l.w*l.h+l.map.byteLength+l.shine.byteLength+l.samples.byteLength,0);
     const free=min(1500000,w*h*min(devicePixelRatio||1,1.5)**2)-
       Math.round(w*dpr)*Math.round(h*dpr)-Math.ceil(used/4)-6144;
-    const n=16*floor(min(304,sqrt(max(0,free*.93)/1.5))/16);
+    // The soft, overlapping dust doesn't need the resolution of the stars
+    // or wall. Both offscreen surfaces come out of the saved pixel budget.
+    if(mist&&savedPixels){
+      const mw=Math.round(w*dpr*.5),mh=Math.round(h*dpr*.5);
+      if(haze.width!==mw||haze.height!==mh){haze.width=mw;haze.height=mh}
+      mist.setTransform(mw/w,0,0,mh/h,0,0);
+    }
+    const diffuse=haze.width*haze.height;
+    const spare=max(0,min(savedPixels,free*.93)-diffuse);
+    wallWidth=pigment?16*floor(min(512,sqrt(spare*1.6))/16):0;
+    if(wall.width&&wall.width!==wallWidth)wall.width=wall.height=0;
+    const n=16*floor(min(savedPixels?208:304,sqrt(max(0,free*.93-diffuse-wallWidth**2/2)/1.5))/16);
     if(size===n)return;
     size=n;atlas.width=size;atlas.height=size*1.5;
     if(size)bake();
@@ -237,6 +263,9 @@
       edges[offset+2]=-sa*r*k;
       edges[offset+3]=ca*r*k;
     }
+    contours(ctx,strength,rgb,gain,levels,fall);
+  }
+  function contours(ctx,strength,rgb,gain,levels,fall){
     // Nested equal-brightness contours fade both along and across a
     // filament. Solid fills avoid compounded gradient dithering in the dark.
     ctx.fillStyle=color(rgb,1);
@@ -257,47 +286,98 @@
     ctx.globalAlpha=strength;
   }
 
-  // Adjacent ionized, irradiated and shielded layers of a molecular wall.
-  // Cache the ten stationary profiles once (10,200 bytes). Together with
-  // the four-row bake stripe, noise field and edges they stay below 24 KiB.
-  function buildWall(){
-    const layers=[];
-    function layer(x0,x1,offset,radius,crumple,depth,rgb,gain,levels,fall){
-      const profile=new Float32Array(3*(N+1));
-      for(let i=0;i<=N;i++){
-        const x=x0+(x1-x0)*i/N;
-        const coast=13*sin(x*.016)+6*cos(x*.035)+6*grain(x,3.7)+2*grain(x*3,6);
-        profile[3*i]=coast+offset+crumple*grain(x,0);
-        profile[3*i+1]=radius*(1+.26*grain(x,2));
-        profile[3*i+2]=6*sin(.027*x);
-      }
-      layers.push([x0,x1,profile,depth,rgb,gain,levels,fall]);
+  // Each front has its own silhouette, source cluster and scattering colours.
+  // Positive local Y points into the shielded side of the wall.
+  const fronts=[
+    {name:'ridge',tilt:-.62,source:[148,-108],sky:wallBlue,edge:peach,gas:gold,dust:rust,
+      coast:x=>13*sin(x*.016)+6*cos(x*.035)},
+    {name:'cavity',tilt:.48,source:[-58,-67],sky:[147,168,255],edge:[220,249,255],gas:ice,dust:[78,106,201],
+      coast:x=>104*gauss((x+28)/157)-56+7*sin(.026*x)},
+    {name:'pillars',tilt:-.29,source:[-39,-107],sky:ice,edge:[255,234,190],gas:[255,157,83],dust:[194,87,72],
+      coast:x=>28-95*gauss((x+76)/28)-51*gauss((x+21)/18)-75*gauss((x-96)/39)+12*sin(.039*x)},
+    {name:'fork',tilt:.80,source:[76,-99],sky:[167,151,243],edge:[236,230,255],gas:[166,173,255],dust:[144,88,160],
+      coast:x=>45*sin(.012*x+.5)-28*gauss((x-82)/62)},
+    {name:'wave',tilt:-.88,source:[11,-117],sky:wallBlue,edge:[255,229,215],gas:[253,160,120],dust:[167,85,126],
+      coast:x=>58*sin(.018*x+.6)+17*sin(.034*x+2.3)-22*gauss((x+19)/26)}
+  ];
+  // Sample the illuminated gas itself. The same noise as the nebula drives
+  // the broad plume, eroded pockets, and the small folds within each pocket.
+  let front=fronts[0],phase=0,builtPass=-1,row=0,strip,readyAt=0;
+  const span=640;
+  function turbulence(x,y){
+    const a=.52*noise(x,y)+.27*noise(1.68*x-1.26*y,1.26*x+1.68*y);
+    return a+.14*noise(4.1*x+1.72*y,4.1*y-1.72*x)+.07*noise(9.1*y,9.1*x);
+  }
+  function bakeWall(rows){
+    if(wall.width!==wallWidth){
+      wall.width=wallWidth;wall.height=wallWidth/2;
+      strip=pigment.createImageData(wallWidth,4);
+      row=0;
     }
-    layer(-391,403,-59,57,8,6,wallBlue,.21,12,.63);
-    layer(-420,390,31,47,5,0,rust,.33,14,.46);
-    layer(-358,423,6,18,2,0,gold,.51,10,.47);
-    layer(-414,360,0,3.3,0,0,peach,.58,6,.55);
-    layer(-393,340,-9,4,.6,0,ice,.26,5,.67);
-    for(let n=1;n<6;n++)layer(-355,333,n*11,1+n,7+n,-n*4,rust,.098,4,.31+.08*n);
-    return layers;
+    if(builtPass!==pass){row=0;builtPass=pass}
+    if(row>=wall.height)return;
+    const unit=span/wall.width,end=min(wall.height,row+rows);
+    const {sky,gas,dust:shade,edge,coast,name}=front;
+    const data=strip.data;
+    const drift=23*sin(phase),salt=order[pass%order.length]*11+phase;
+    for(;row<end;row+=4){
+      for(let j=0;j<4;j++){
+        const y=(row+j+.5)*unit-164;
+        const vertical=fade((160-abs(y+4))/58);
+        for(let i=0;i<wall.width;i++){
+          const x=(i+.5)*unit-320;
+          const u=x*.018+salt,v=y*.021;
+          const swirl=turbulence(u,v+19)-.5;
+          const rift=turbulence(u*1.45+2.7*swirl,v*1.58-1.6*swirl)-.5;
+          const slope=coast(x+drift+swirl*35);
+          const d=y-slope+52*swirl+24*rift;
+          const n=turbulence(x*.05+5*swirl+salt,d*.079+3*rift+12);
+          const crease=d+17*(n-.5);
+          const depth=fade((n+.65*rift-.2)*2.5);
+          const fold=gauss((n-.57)/.105);
+          const density=.36+.64*fade(.66+swirl*1.9-rift);
+          const light=vertical*fade((320-abs(x))/132)*density;
+          // The bright gas breaks into islands. Dark dust crosses its face
+          // rather than leaving a continuous stroke along a geometric edge.
+          const warm=gauss((crease-4)/24)*(.12+.38*depth+.22*fold);
+          const knots=gauss(crease/10)*(.12+.19*fold)*depth*fade(.5+rift*3);
+          const cool=gauss((d+36)/47)*(.09+.22*fold+.12*(1-depth));
+          let dusty=gauss((d-34)/48)*(.1+.3*depth)*(.65+.35*fold);
+          if(name==='fork')dusty+=.33*gauss((crease-64*gauss((x-47)/143))/14)*(.3+fold);
+          const at=(j*wall.width+i)*4;
+          for(let c=0;c<3;c++){
+            const radiance=warm*gas[c]+cool*sky[c]+dusty*shade[c]+knots*edge[c];
+            data[at+c]=light*radiance/(1+.0028*radiance);
+          }
+          data[at+3]=255;
+        }
+      }
+      pigment.putImageData(strip,0,row);
+    }
+    if(row===wall.height)wallBuilds++;
   }
-  let layers;
   function ridge(){
-    layers??=buildWall();
-    for(const layer of layers)veil(...layer);
-    glow(148,-108,-6,137,wallBlue,.59,1.5);
-    glow(163,-103,-4,42,white,.51,1);
-    glow(130,-119,3,34,white,.46,.83);
+    const k=focal/(scale*z);
+    ctx.save();
+    ctx.transform(ca*k,sa*k,-sa*k,ca*k,vx+cx*k,vy+cy*k);
+    ctx.drawImage(wall,-320,-164,span,span/2);
+    ctx.restore();
+    const [x,y]=front.source;
+    glow(x,y,-6,123,front.sky,.45,1.06);
+    glow(x+15,y+5+9*sin(phase),-4,34,white,.35,.74);
+    glow(x-18,y-11,3,27,white,.3,.55);
   }
-
   const brushes={at,glow,veil,grain};
-  function illuminate(c,age,x,y,tilt,draw=ridge){
-    if(!ready||!size)return 0;
-    z=1.36-age*.12;
-    strength=fade((2.25-z)/.57)*fade((z-.46)/.49);
-    if(strength<.002)return 0;
+  function place(x,y,tilt){
     cx=x;cy=y*min(1,max(.18,(vy-143)*scale*1.36/(179*focal)));
     ca=cos(tilt);sa=sin(tilt);
+  }
+  function illuminate(c,age,x,y,tilt,draw=ridge,gain=1){
+    if(!ready||!size)return 0;
+    z=1.36-age*.12;
+    strength=gain*fade((2.25-z)/.57)*fade((z-.46)/.49);
+    if(strength<.002)return 0;
+    place(x,y,tilt);
     ctx=c;
     ctx.save();
     ctx.globalCompositeOperation='lighter';
@@ -312,21 +392,51 @@
     const v=sin(n*78.23+11.2)*43758.545;
     return v-floor(v);
   }
-  let peak=1.65,pass=0,wallLight=0;
+  // Rotate the opening scene across visits without storing a history.
+  const slot=floor((performance.timeOrigin||0)/900000);
+  let peak=1.65,pass=0,wallLight=0,next=0,selected=-1;
+  const order=fronts.map((_,i)=>(slot+i)%fronts.length);
+  function encounter(){
+    // Shuffle only after visiting all five. Avoid a repeat at the seam.
+    const index=pass%order.length;
+    if(!index&&pass){
+      for(let i=order.length-1;i>0;i--){
+        const j=floor(variation(slot+pass+i+65)*(i+1));
+        [order[i],order[j]]=[order[j],order[i]];
+      }
+      if(fronts[order[0]]===front)[order[0],order[1]]=[order[1],order[0]];
+    }
+    front=fronts[order[index]];
+    phase=pass?variation(pass+slot+41)*Math.PI*2:0;
+    selected=pass;
+  }
   function paint(ctx,t){
-    paintClouds(ctx,t);
-    if(!ready||!size){wallLight=0;return}
+    const dust=haze.width?mist:ctx;
+    dust.fillStyle='#030405';dust.fillRect(0,0,width,height);
+    paintClouds(dust,t);
+    if(haze.width)ctx.drawImage(haze,0,0,width,height);
+    if(!ready||!size||!wallWidth){wallLight=0;return}
     // Reading can advance the shared star clock while the homepage is hidden.
     while(t>peak+7.6){
       pass++;
-      peak+=29+variation(pass+8)*17;
+      peak+=15.5+variation(pass+8)*6;
     }
+    if(selected!==pass)encounter();
     const age=reduced.matches?0:t-peak;
-    if(age < -7.5){wallLight=0;return}
+    next=max(0,-age-7.5);
+    // Reuse one bitmap. Prepare it over several frames and reveal only
+    // completed gas, including on first load and after returning from reading.
+    if(builtPass!==pass||!wall.width||row<wall.height){
+      bakeWall(reduced.matches?wallWidth/2:32);
+      if(row<wall.height){wallLight=0;return}
+      readyAt=t;
+    }
+    if(next){wallLight=0;return}
     const x=67+(pass?54*(variation(pass+16)-.5):0);
     const y=-174+(pass?67*(variation(pass+37)-.5):0);
-    const tilt=-.62+(pass ? .42*(variation(pass+2)-.5):0);
-    wallLight=illuminate(ctx,age,x,y,tilt);
+    const tilt=front.tilt+(pass ? .32*(variation(pass+2)-.5):0);
+    const reveal=reduced.matches?1:fade((t-readyAt)/.38);
+    wallLight=illuminate(ctx,age,x,y,tilt,ridge,reveal);
   }
   solid.addEventListener('change',()=>document.dispatchEvent(new Event('collectionsceneupdate')));
 
@@ -416,6 +526,7 @@
     surface.style.removeProperty('--px');surface.style.removeProperty('--py');
   });
   window.InspirationNebula={measure,paint,paintClouds,illuminate,finish,
-    stats:()=>({nebula:ready&&size>0,builds,travel,visible,vx,vy,wallLight:ready?wallLight:0,wallPass:pass,wallBytes:edges.byteLength+(layers?.length||0)*3*(N+1)*4,lenses:panes.length,lightPixels:atlas.width*atlas.height,
+    stats:()=>({nebula:ready&&size>0,builds,travel,visible,vx,vy,wallLight:ready?wallLight:0,wallPass:pass,wallBytes:edges.byteLength+(strip?.data.byteLength||0),lenses:panes.length,lightPixels:atlas.width*atlas.height,
+      wallBuilds,wallStyle:front.name,wallWait:next,wallPeak:peak,wallPixels:wall.width*wall.height,hazePixels:haze.width*haze.height,
       stripBytes:lenses.reduce((n,l)=>n+l.w*l.h*4,0),mapBytes:lenses.reduce((n,l)=>n+l.map.byteLength+l.shine.byteLength+l.samples.byteLength,0)})};
 })();

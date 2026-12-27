@@ -113,7 +113,25 @@
       veil(from,to,arc(6,35),-d,c,.09*amp,4,.43);
     }
   }
-  const phenomena=[shadow,cirrus,undefined,cavities,bow,echo]; // Default brush is the shipped cloud wall.
+  // Preserve the original vector reference alongside the five other studies.
+  function wallStudy({veil,glow,grain}){
+    function layer(x0,x1,offset,radius,crumple,depth,rgb,gain,levels,fall){
+      veil(x0,x1,x=>[
+        13*sin(x*.016)+6*cos(x*.035)+6*grain(x,3.7)+2*grain(x*3,6)+offset+crumple*grain(x,0),
+        radius*(1+.26*grain(x,2)),6*sin(.027*x)
+      ],depth,rgb,gain,levels,fall);
+    }
+    layer(-391,403,-59,57,8,6,blue,.21,12,.63);
+    layer(-420,390,31,47,5,0,rust,.33,14,.46);
+    layer(-358,423,6,18,2,0,gold,.51,10,.47);
+    layer(-414,360,0,3.3,0,0,peach,.58,6,.55);
+    layer(-393,340,-9,4,.6,0,ice,.26,5,.67);
+    for(let n=1;n<6;n++)layer(-355,333,n*11,1+n,7+n,-n*4,rust,.098,4,.31+.08*n);
+    glow(148,-108,-6,137,blue,.59,1.5);
+    glow(163,-103,-4,42,white,.51,1);
+    glow(130,-119,3,34,white,.46,.83);
+  }
+  const phenomena=[shadow,cirrus,wallStudy,cavities,bow,echo];
   // Centres in world units relative to the vanishing point. Positive camera
   // travel moves the same fixed objects past us. No screen-space pan.
   const placement=[[78,-179,-.505],[85,-185,.46],[67,-174,-.62],
