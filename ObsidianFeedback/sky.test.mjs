@@ -9,7 +9,7 @@ function flight(scene,w=390,h=844,dpr=3){
   const clock=new Map(),events={},points=[],layers=[];
   const media={matches:false,addEventListener(){}};
   const classes=new Set(['collections-view']);
-  let now=0,id=0;
+  let now=0,id=0,modal=null,openChanged;
   const wait=(fn,dt)=>{clock.set(++id,{at:now+dt,fn});return id};
   const clear=n=>clock.delete(n);
   const pixels=(w,h)=>({data:new Uint8ClampedArray(4*w*h)});
@@ -29,17 +29,21 @@ function flight(scene,w=390,h=844,dpr=3){
   const listen=(name,fn)=>{events[name]=fn};
   const doc={body:{prepend(){},classList:{contains:c=>classes.has(c)}},hidden:false,
     documentElement:{dataset:{},classList:{add(){},remove(){}}},
-    querySelector:q=>q==='#calendar-button'?button:q.includes('collection-search')?search:{},
+    querySelector:q=>q==='.clip-dialog[open]'?modal:q==='#calendar-button'?button:q.includes('collection-search')?search:{},
     querySelectorAll:()=>cards,createElement:canvas,addEventListener:listen,dispatchEvent:e=>events[e.type]()};
   const host={postMessage(){}};
   const env=vm.createContext({document:doc,window:{},parent:host,location:{search:'?scene='+scene,hash:'#collections'},
     innerWidth:w,innerHeight:h,devicePixelRatio:dpr,performance:{now:()=>now},matchMedia:()=>media,
-    addEventListener:listen,URLSearchParams,Event,MutationObserver:class{observe(){}},setTimeout:wait,clearTimeout:clear,
+    addEventListener:listen,URLSearchParams,Event,MutationObserver:class{
+      constructor(fn){this.fn=fn}
+      observe(_,options){if(options.attributeFilter?.includes('open'))openChanged=this.fn}
+    },setTimeout:wait,clearTimeout:clear,
     requestAnimationFrame:fn=>wait(fn,1000/120),cancelAnimationFrame:clear});
   if(scene!==null)vm.runInContext(optics,env);
   vm.runInContext(scene===null?original:review,env);
   return {points,layers,stats:()=>env.window.ScenePerformance.snapshot(),pending:()=>clock.size,
     select:(scene,skip=false)=>events.message({source:host,data:{channel:'inspiration-review',scene,skip}}),
+    dialog(open){modal=open?{}:null;openChanged()},
     hide(){doc.hidden=true;events.visibilitychange()},
     advance(ms){
       const end=now+ms;
@@ -103,4 +107,16 @@ test('Phone backing stores, one live readback, lens maps and bake scratch fit th
     assert.ok(s.lightPixels>0);
     assert.ok(bytes<=4*Math.round(w*1.5)*Math.round(h*1.5),String([w,h,bytes]));
   }
+});
+
+test('Clippings suspends the sky and restores only one timer when closed',()=>{
+  const demo=flight(2);
+  demo.advance(100);demo.dialog(true);
+  const paused=demo.stats().draws;
+  demo.advance(500);
+  assert.equal(demo.stats().draws,paused);
+  assert.equal(demo.pending(),0);
+  demo.dialog(false);demo.dialog(false);
+  assert.equal(demo.pending(),1);
+  demo.advance(100);assert.ok(demo.stats().draws>paused);
 });

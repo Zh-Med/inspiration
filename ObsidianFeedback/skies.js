@@ -89,7 +89,8 @@
  }
  const skyVisible=()=>document.body.classList.contains('news-reading')||document.body.classList.contains('collections-view')||document.body.classList.contains('collection-transition-active');
  const transitioning=()=>document.body.classList.contains('collection-transition-active');
- const active=()=>!document.hidden&&!inactive&&skyVisible()&&!motion.matches&&!transitioning();
+ const active=()=>!document.hidden&&!inactive&&skyVisible()&&!motion.matches&&!transitioning()&&!document.querySelector('.clip-dialog[open]');
+ new MutationObserver(sync).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
  const interval=()=>1000/(document.body.classList.contains('news-reading')?18:24);
  function cancel(){cancelAnimationFrame(frame);clearTimeout(timer);frame=0;timer=0}
  function schedule(){timer=setTimeout(()=>{timer=0;frame=requestAnimationFrame(tick)},interval())}

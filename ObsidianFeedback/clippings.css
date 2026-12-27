@@ -1,0 +1,177 @@
+/* A reading surface needs a continuous base behind the type. The two
+   gradients paint rim and body separately without sampling the article. */
+html:has(.clip-dialog[open]) {overflow:hidden}
+body:has(.clip-dialog[open]) :is(.feedback,#calendar-button,.clip-panel) {visibility:hidden}
+.clip-dialog {
+  --pad:20px;
+  --edge:linear-gradient(137deg,#cad0dc 0%,#535861 20%,#33363b 47%,#50545b 77%,#818891 95%,#2f3034);
+  --shine:radial-gradient(ellipse 75% 50% at 4% -15%,#cadfff36,transparent 88%),
+    radial-gradient(ellipse 54% 35% at 100% 105%,#aabce81a,transparent),
+    linear-gradient(144deg,transparent 5%,#cdddf006 21%,transparent 22%);
+  --base:#191b20;
+  --ink:#fcfcfd;
+  --quiet:#c1c4cd;
+  --tone:#ffdda6;
+  --rule:#ffffff24;
+  --base-btn:#f6d59e;
+  color:var(--ink);
+  position:fixed;inset:0;
+  margin:auto auto max(12px,env(safe-area-inset-bottom));
+  width:min(calc(100% - 24px),430px);
+  max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px);
+  max-height:calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 14px);
+  padding:13px var(--pad) 18px;
+  border:1px solid transparent;border-radius:30px;
+  background:var(--shine) padding-box,linear-gradient(var(--base),var(--base)) padding-box,var(--edge) border-box;
+  box-shadow:0 18px 42px #0009,inset 0 1px 1px #ffffff17,inset 0 -2px 6px #ffffff08;
+  scrollbar-width:thin;overflow:auto;overscroll-behavior:contain;
+  text-align:left;
+}
+.clip-dialog::backdrop {background:#030508a6;backdrop-filter:none;-webkit-backdrop-filter:none}
+.clip-dialog :is(h2,h3,p,blockquote) {margin:0;color:inherit}
+.clip-dialog .clip-head {
+  display:flex;align-items:center;gap:9px;margin-right:-9px;
+}
+.clip-dialog .clip-head h2 {outline:none;font:600 17px/1.25 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.35px}
+.clip-dialog .clip-mark {color:var(--tone);display:grid;place-items:center}
+.clip-dialog .clip-mark svg {width:20px;height:20px;stroke-width:1.85}
+.clip-dialog .clip-x {margin-left:auto;position:relative;isolation:isolate;color:#f5f5f7}
+.clip-dialog .clip-x::before {
+  content:"";position:absolute;inset:6px;border-radius:50%;z-index:-1;
+  background:#ffffff10;box-shadow:inset 0 1px 0 #ffffff1e;
+}
+.clip-dialog .clip-x svg {width:18px;height:18px;stroke-width:2.15}
+.clip-dialog .clip-article {margin-top:14px}
+.clip-dialog .clip-article h3 {font:normal 24px/1.19 Georgia,"Times New Roman",serif;letter-spacing:-.56px;text-wrap:pretty}
+.clip-dialog .clip-source {color:var(--quiet);font-size:13px;line-height:1.42;margin-top:7px;-webkit-user-select:text;user-select:text}
+.clip-dialog .clip-content {margin:17px 0 21px;border-top:1px solid var(--rule)}
+.clip-dialog .clip-help {color:#e0e1e5;font-size:15px;line-height:1.42;margin-top:15px;text-wrap:pretty}
+.clip-dialog blockquote {padding:16px 0 0;border:0}
+.clip-dialog blockquote+blockquote {border-top:1px solid var(--rule);margin-top:15px}
+.clip-dialog blockquote small {font-size:13px;font-weight:550;color:var(--tone)}
+.clip-dialog blockquote p {margin-top:5px;font:18px/1.43 Georgia,serif;white-space:pre-wrap}
+.clip-dialog .note-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.clip-dialog .note-actions button {font-size:15px;letter-spacing:-.25px;min-height:46px;padding:0 13px;white-space:nowrap}
+.clip-dialog .clip-link {color:var(--tone)}
+.clip-dialog .note-actions .clip-link {flex:1;background:#ffffff0b;box-shadow:inset 0 0 0 1px #ffffff17}
+.clip-dialog button.clip-primary {
+  flex:1.5;
+  color:#251b0e;
+  background:linear-gradient(161deg,#ffffff45,transparent 65%),var(--base-btn);
+  box-shadow:0 2px 4px #0002,inset 0 1px 1px #ffffff85,inset 0 -1px 2px #28120535;
+}
+.clip-dialog .note-actions svg {width:17px;height:17px;stroke-width:1.85}
+.clip-dialog .clip-next,.clip-dialog .clip-link svg {display:none}
+.clip-dialog .remove-local {display:flex;margin:6px auto 0;font-size:14px;color:var(--quiet)}
+.clip-dialog .preview-only {margin:16px 0 0;text-align:center;font-size:12px;color:var(--quiet)}
+.clip-dialog .remove-local+.preview-only {margin-top:4px}
+.clip-dialog textarea {
+  display:block;margin:16px 0;border:1px solid #ffffff42;border-radius:16px;
+  width:100%;resize:vertical;padding:12px;color:#fff;background:#090a0e;
+  font:16px/1.45 -apple-system,sans-serif;min-height:124px;
+}
+.clip-dialog textarea::placeholder {color:#c6c7cd}
+.clip-dialog .note-preview {height:43dvh;font:14px/1.5 ui-monospace,monospace}
+.clip-dialog .clip-error {color:#ffc9ab;margin-bottom:12px}
+.clip-dialog .clip-error:empty {display:none}
+.clip-dialog :is(button,textarea):focus-visible {outline:2px solid var(--tone);outline-offset:1px}
+.clip-dialog .clip-x:focus-visible {outline-offset:-3px}
+
+/* B. Centered glass, tinted where the light enters at the top edge. */
+.clip-dialog[data-sheet=b] {
+  --pad:22px;--tone:#a4efdc;--quiet:#b5c6cc;--base-btn:#a4efdc;
+  --edge:linear-gradient(128deg,#b8fceb,#67908c 12%,#354251 43%,#373949 78%,#8b94b2);
+  --base:#121921;
+  --shine:radial-gradient(ellipse 69% 44% at 27% -3%,#4aceac48,transparent 90%),
+    radial-gradient(ellipse 71% 47% at 85% -9%,#8e8df740,transparent);
+  width:min(calc(100% - 44px),400px);margin:auto;border-radius:34px;
+  padding-block:18px 20px;
+}
+.clip-dialog[data-sheet=b] .clip-head {margin:0}
+.clip-dialog[data-sheet=b][data-view=notes] {text-align:center}
+.clip-dialog[data-sheet=b][data-view=notes] .clip-head {display:grid;justify-items:center;gap:10px}
+.clip-dialog[data-sheet=b][data-view=notes] .clip-mark {
+  width:52px;height:52px;border-radius:50%;color:#c2ffef;
+  background:linear-gradient(143deg,#cbfff02b,#9cead80a 61%,#c2ecff24);
+  box-shadow:inset 0 1px 1px #eefffc96,inset 0 -1px 1px #c6fff973,inset 0 0 0 1px #ffffff16,0 4px 12px #060b1929;
+}
+.clip-dialog[data-sheet=b][data-view=notes] .clip-mark svg {width:26px;height:26px;stroke-width:1.7}
+.clip-dialog[data-sheet=b][data-view=notes] .clip-head h2 {font-size:23px;letter-spacing:-.6px}
+.clip-dialog[data-sheet=b][data-view=notes] .clip-x {position:absolute;top:10px;right:10px}
+.clip-dialog[data-sheet=b] .clip-article {margin-top:19px}
+.clip-dialog[data-sheet=b] .clip-article h3 {font:550 18px/1.32 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.45px}
+.clip-dialog[data-sheet=b] .clip-source {margin-top:5px}
+.clip-dialog[data-sheet=b] .clip-content {margin-block:18px 21px}
+.clip-dialog[data-sheet=b] .clip-help {text-wrap:balance}
+.clip-dialog[data-sheet=b] blockquote {text-align:left}
+.clip-dialog[data-sheet=b][data-view=notes] .note-actions {display:grid;gap:5px}
+.clip-dialog[data-sheet=b] .note-actions .clip-primary {color:#09241e}
+.clip-dialog[data-sheet=b] .note-actions .clip-link {box-shadow:none;background:none}
+.clip-dialog[data-sheet=b] .preview-only {margin-top:6px}
+
+/* C. The warm title slip is set into a dark, full-width shelf. */
+.clip-dialog[data-sheet=c] {
+  --tone:#ffdfaa;--quiet:#cdc6bc;--base:#1c1a19;
+  --edge:linear-gradient(130deg,#deceb5,#6b6356 19%,#473f36 54%,#534d48);
+  --shine:radial-gradient(ellipse 98% 60% at 12% -30%,#ffe5b33b,transparent);
+  width:min(100%,470px);max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
+  margin:auto auto 0;max-height:calc(95dvh - env(safe-area-inset-top));
+  padding:13px var(--pad) max(16px,env(safe-area-inset-bottom));border-radius:30px 30px 0 0;
+  border-bottom:0;
+}
+.clip-dialog[data-sheet=c] .clip-head h2 {font-size:21px;letter-spacing:-.55px}
+.clip-dialog[data-sheet=c][data-view=notes] .clip-mark {display:none}
+.clip-dialog[data-sheet=c] .clip-article {
+  position:relative;isolation:isolate;
+  background:linear-gradient(111deg,#f0e3cc,#e6d4b7 76%,#ddc8a8);
+  box-shadow:inset 0 1px 0 #fff8,0 3px 7px #0003;color:#2c251b;border-radius:15px;
+  margin-top:12px;padding:18px 34px 17px 16px;
+}
+.clip-dialog[data-sheet=c] .clip-article::before {
+  content:"";position:absolute;top:0;right:16px;width:13px;height:24px;
+  background:linear-gradient(110deg,#885033,#a86546);clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%);
+}
+.clip-dialog[data-sheet=c] .clip-article h3 {font-size:22px;letter-spacing:-.46px}
+.clip-dialog[data-sheet=c] .clip-article .clip-source {color:#594d3e}
+.clip-dialog[data-sheet=c] .clip-content {border:0;margin:0 0 13px}
+.clip-dialog[data-sheet=c] .clip-help {color:#ede6de;margin:17px 3px}
+.clip-dialog[data-sheet=c] blockquote {margin:0;padding:13px 14px 15px;color:#30281d;background:#ebddc4}
+.clip-dialog[data-sheet=c] blockquote+blockquote {border-color:#2d1d0e38}
+.clip-dialog[data-sheet=c] blockquote small {color:#6c4626}
+.clip-dialog[data-sheet=c] .clip-content:has(blockquote) {border-radius:0 0 15px 15px;overflow:hidden;margin-bottom:18px}
+.clip-dialog[data-sheet=c] .clip-article:has(+.clip-content blockquote) {border-bottom:1px solid #2d1d0e38;border-radius:15px 15px 0 0;box-shadow:none}
+.clip-dialog[data-sheet=c][data-view=notes] .note-actions {
+  display:grid;gap:0;background:#ffffff09;border-radius:18px;
+  box-shadow:inset 0 1px 0 #ffffff1c,inset 0 0 0 1px #ffffff0e;
+}
+.clip-dialog[data-sheet=c][data-view=notes] .note-actions button {
+  justify-content:flex-start;min-height:52px;box-shadow:none;background:none;color:#fff7ea;border-radius:0;
+  font-weight:480;font-size:16px;padding-inline:16px;gap:13px;
+}
+.clip-dialog[data-sheet=c][data-view=notes] .note-actions button+button {border-top:1px solid var(--rule)}
+.clip-dialog[data-sheet=c] .note-actions svg {display:block;color:var(--tone);width:20px;height:20px}
+.clip-dialog[data-sheet=c] .clip-next {display:block;margin-left:auto}
+.clip-dialog[data-sheet=c] .clip-next svg {color:#bbb4aa;width:16px}
+.clip-dialog[data-sheet=c] .note-actions button:focus-visible {border-radius:14px;outline-offset:-2px}
+
+@media(max-width:374px){
+  .clip-dialog {--pad:16px}
+  .clip-dialog[data-sheet=a] .note-actions button {font-size:14px;padding-inline:11px}
+  .clip-dialog[data-sheet=a] .note-actions svg {display:none}
+  .clip-dialog[data-sheet=b] {width:calc(100% - 24px);--pad:18px}
+  .clip-dialog[data-sheet=c] .clip-article h3 {font-size:20px}
+}
+@media(max-height:480px){
+  .clip-dialog {padding-block:8px 12px}
+  .clip-dialog[data-sheet=b][data-view=notes] .clip-head {display:flex}
+  .clip-dialog[data-sheet=b][data-view=notes] .clip-mark {width:36px;height:36px}
+  .clip-dialog[data-sheet=b][data-view=notes] .clip-head h2 {font-size:18px}
+  .clip-dialog[data-sheet=b] .clip-article {margin-top:12px}
+  .clip-dialog[data-sheet=b] {padding-block:10px 14px}
+}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){
+  .clip-dialog[data-sheet] {
+    --shine:linear-gradient(transparent,transparent);--base:#121315;--edge:linear-gradient(#d8d8d8,#d8d8d8);
+    --quiet:#e1e1e1;--rule:#777;
+  }
+}

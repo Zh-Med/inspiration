@@ -4,7 +4,13 @@
   const calendar = document.querySelector('#calendar-button');
   const params = new URLSearchParams(location.search);
   const notes = new Map();
+  const sheet = ['a','b','c'].includes(params.get('sheet')) ? params.get('sheet') : 'a';
+  let example = ['empty','saved','long'].includes(params.get('sample')) ? params.get('sample') : null;
   const shapes = {
+    markdown:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8m-8 4h6"/>',
+    paste:'<rect x="8" y="9" width="12" height="13" rx="2"/><path d="M6 17a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2m6 0h2a2 2 0 0 1 2 2v1"/><rect x="8" y="2" width="6" height="4" rx="1.6"/>',
+    link:'<path d="m8.5 15.5 7-7M10 6l2-2a5.66 5.66 0 0 1 8 8l-2 2m-4 4-2 2a5.66 5.66 0 0 1-8-8l2-2"/>',
+    next:'<path d="m9 5 7 7-7 7"/>',
     save:'<path d="M5 5.3A2.6 2.6 0 0 1 7.6 2.7h8.8A2.6 2.6 0 0 1 19 5.3v15.1a.9.9 0 0 1-1.4.75L12 17.4l-5.6 3.75A.9.9 0 0 1 5 20.4Z"/>',
     thumb:'<path d="M7.1 10.2c2.5-2 4.3-4.2 5.2-7.3.2-.7.7-1 1.4-.8 2.2.6 2.7 2.7 1.6 6.9h4.1c1.9 0 2.9 1.5 2.6 3.2l-1.4 6.6c-.3 1.6-1.4 2.5-3 2.5h-5.1c-1.7 0-3.4-.3-5.4-1.2zM7.1 10.2H3.9A1.7 1.7 0 0 0 2.2 12v6.5c0 1 .7 1.7 1.7 1.7h3.2"/>',
     close:'<path d="m6 6 12 12M18 6 6 18"/>',
@@ -63,7 +69,21 @@
     const dock = make('div','feedback');
     const votes = make('div','vote-actions glass');
     const panel = make('div','clip-panel glass mode-b');
-    const dialog = make('dialog','clip-dialog glass');
+    const dialog = make('dialog','clip-dialog');
+    dialog.dataset.sheet=sheet;
+    function setSheet(value) {
+      if(['a','b','c'].includes(value))dialog.dataset.sheet=value;
+    }
+    listen(window,'message',e=>{
+      if(parent===window||e.source!==parent||e.data?.channel!=='clippings-review')return;
+      setSheet(e.data.sheet);
+      if(!dialog.open)showNote();
+    });
+    listen(dialog,'click',e=>{
+      if(e.target!==dialog)return;
+      const r=dialog.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+    });
     const save = button('Clippings','clip-action glass',saveAction,'save');
     save.dataset.kind='save';
     save.setAttribute('aria-haspopup','dialog');
@@ -178,33 +198,58 @@
       panel.append(details,button('Cancel','clip-x',deselect,'close'),button('Save','clip-primary',saveAction));
       revealSelection();
     }
+    function heading(label) {
+      const head=make('header','clip-head');
+      const icon=make('span','clip-mark');
+      icon.innerHTML=glyph('save');
+      const close=button('Close','clip-x',()=>dialog.close(),'close');
+      const heading=make('h2','',label);
+      heading.tabIndex=-1;
+      heading.autofocus=true;
+      head.append(icon,heading,close);
+      dialog.setAttribute('aria-label',label);
+      return head;
+    }
+    function sourceInfo() {
+      const source=make('section','clip-article');
+      source.append(make('h3','',title),make('small','clip-source',url));
+      return source;
+    }
+    function action(label,kind,fn,icon) {
+      const control=button(label,kind,fn);
+      if(icon)control.insertAdjacentHTML('afterbegin',glyph(icon));
+      if(icon)control.insertAdjacentHTML('beforeend','<span class="clip-next">'+glyph('next')+'</span>');
+      return control;
+    }
+    function showMarkdown() {
+      dialog.dataset.view='markdown';
+      const body=make('textarea','note-preview');
+      body.readOnly=true;
+      body.value=markdown(note);
+      body.setAttribute('aria-label','Markdown preview');
+      const file=make('small','clip-source',title+' — '+item.id.replace(/^[^-]+-/,'').slice(0,8)+'.md');
+      dialog.replaceChildren(heading('Markdown'),file,body,button('Back','clip-link',showNote));
+      body.focus();
+    }
     function showNote() {
-      const head=make('div','clip-head');
-      head.append(make('h2','','Clippings'),button('Close','clip-x',()=>dialog.close(),'close'));
-      dialog.setAttribute('aria-label','Clippings preview');
-      dialog.replaceChildren(head,make('h3','',title),make('small','clip-source',url));
+      dialog.dataset.view='notes';
+      const articleInfo=sourceInfo();
+      const content=make('div','clip-content');
       if (!note.clips.length) {
-        dialog.append(make('p','clip-help','Select text anywhere in this article, then tap the bookmark.'));
+        content.append(make('p','clip-help','Select a passage in the article, then tap the bookmark.'));
       }
       for (const clip of note.clips) {
         const block=make('blockquote','');
         block.append(make('small','',clip.from),make('p','',clip.text));
-        dialog.append(block);
+        content.append(block);
       }
       const actions=make('div','note-actions');
-      actions.append(button('Paste from original','clip-primary',paste));
-      if (note.bookmarked || note.clips.length) actions.append(button('Markdown','clip-link',()=>{
-        const body=make('textarea','note-preview');
-        body.readOnly=true;
-        body.value=markdown(note);
-        body.setAttribute('aria-label','Markdown preview');
-        dialog.replaceChildren(head,make('small','',title+' — '+item.id.replace(/^[^-]+-/,'').slice(0,8)+'.md'),body,button('Back','clip-link',showNote));
-        body.focus();
-      }));
-      if (!note.bookmarked) actions.append(button('Save link','clip-link',()=>{
+      actions.append(action('Paste from original','clip-primary',paste,'paste'));
+      if (note.bookmarked || note.clips.length) actions.append(action('Markdown','clip-link',showMarkdown,'markdown'));
+      if (!note.bookmarked) actions.append(action('Save link','clip-link',()=>{
         note.bookmarked=true;note.meta.savedAt=new Date().toISOString();refresh();showNote();
-      }));
-      dialog.append(actions);
+      },'link'));
+      dialog.replaceChildren(heading('Clippings'),articleInfo,content,actions);
       if (note.bookmarked) dialog.append(button('Remove bookmark','remove-local',()=>{
         note.bookmarked=false;
         refresh();
@@ -212,9 +257,11 @@
       }));
       dialog.append(make('small','preview-only','Preview only · No vault writes'));
       if (!dialog.open) dialog.showModal();
+      else dialog.querySelector('h2').focus({preventScroll:true});
       dialog.scrollTop=0;
     }
     function paste() {
+      dialog.dataset.view='paste';
       const input=make('textarea','paste-input');
       input.placeholder='Paste the selected text here';
       input.setAttribute('aria-label','Text from original article');
@@ -248,7 +295,7 @@
       });
       const actions=make('div','note-actions');
       actions.append(action,button('Cancel','clip-link',()=>dialog.close()));
-      dialog.replaceChildren(make('h3','',title),make('small','clip-source',url),input,problem,actions);
+      dialog.replaceChildren(heading('Paste from original'),sourceInfo(),input,problem,actions);
       input.focus();
     }
     listen(document,'selectionchange',()=>{
@@ -308,6 +355,20 @@
       }
     }
     renderPanel();
+    if(example&&item.collection==='bloggers'){
+      // Populate only this explicitly requested, in-memory comparison.
+      if(example==='saved'){
+        note.bookmarked=true;
+        note.meta.savedAt=sampleData.date;
+        note.clips.push(
+          {id:item.id+'-1',from:'Summary',text:item.fullSummary.summary},
+          {id:item.id+'-2',from:'Article',text:item.originalBlocks[2].parts.join('')}
+        );
+        refresh();
+      }
+      example=null;
+      showNote();
+    }
   }
   new MutationObserver(mount).observe(main,{childList:true});
   mount();

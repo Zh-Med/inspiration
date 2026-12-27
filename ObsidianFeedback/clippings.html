@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0e10">
+<title>Inspiration · 收藏框对照</title>
+<style>
+:root{color-scheme:dark;font:15px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#0d0e10;color:#f4f1ea;--scale:1}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1280px;margin:auto;padding:12px 24px 20px}
+header,nav,section,article header{display:flex;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:21px;font-weight:580;letter-spacing:-.6px}
+h1 span{font-size:15px;margin-left:12px;color:#b6b6bb;font-weight:470;letter-spacing:0}
+a,button{color:inherit;background:none;border:0;font:inherit;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:44px;touch-action:manipulation;cursor:pointer}
+nav{padding:2px;border-radius:15px;background:#1b1c20}
+button{color:#babcc2;font-size:14px;padding:0 22px;flex:1;white-space:nowrap;border-radius:13px}
+button[aria-pressed=true]{color:#fff;background:#38393e;box-shadow:inset 0 1px #ffffff16,0 1px 4px #0002}
+:is(a,button):focus-visible{outline:2px solid #ffe4ba;outline-offset:1px}
+a{color:#b0b0b6;font-size:13px;gap:5px}
+a:hover{color:#fff}
+section{justify-content:center;gap:clamp(16px,2.2vw,29px);margin-top:12px}
+article{width:calc(390px * var(--scale))}
+article header{margin-bottom:4px;padding-inline:4px}
+h2{font-size:16px;font-weight:500;margin:0}
+b{font-size:16px;font-weight:650;letter-spacing:.06em;margin-right:9px;color:#ffdba2}
+[data-sheet=b] b{color:#a9ecdd}
+[data-sheet=c] b{color:#d7ba92}
+.viewer{width:100%;height:calc(844px * var(--scale));overflow:hidden;outline:1px solid #ffffff24;border-radius:calc(36px * var(--scale));background:#040507}
+iframe{display:block;width:390px;height:844px;border:none;transform:scale(var(--scale));transform-origin:0 0}
+#variants,#open{display:none}
+@media(max-width:959px){
+  main{display:flex;flex-direction:column;height:100dvh;padding:0}
+  main>header{padding:max(4px,env(safe-area-inset-top)) 8px 3px;gap:5px}
+  h1,article header{display:none}
+  #open{display:flex;padding-inline:5px;color:#dadade}
+  nav{flex:1}
+  button{padding:0 4px;font-size:clamp(12px,3.45vw,14px)}
+  #variants{display:flex;flex:0;background:none;gap:3px;margin:0 6px 6px}
+  #variants button{padding:0 2px}
+  b{font-size:14px;margin-right:5px}
+  section{flex:1;min-height:0;margin:0}
+  article,iframe,.viewer{width:100%;height:100%;border-radius:0;transform:none}
+}
+@media(max-width:959px) and (max-height:480px){
+  main{display:grid;grid-template-columns:min(31%,216px) 1fr;grid-template-rows:auto 1fr}
+  main>header{flex-direction:column;align-items:stretch}
+  nav{flex-direction:column}
+  #variants{align-self:start}
+  section{grid-column:2;grid-row:1/3}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Inspiration<span>收藏框对照</span></h1>
+<nav id="samples" aria-label="收藏状态">
+  <button data-state="empty">空收藏</button><button data-state="saved">已摘两段</button><button data-state="long">长标题</button>
+</nav>
+<a id="open" target="_blank" rel="noopener">单独打开 ↗</a>
+</header>
+<nav id="variants" aria-label="收藏框样式"></nav>
+<section aria-label="阅读界面"></section>
+</main>
+<script>
+(() => {
+  const $=s=>document.querySelector(s);
+  const variants={a:'烟灰玻璃',b:'极光磨砂',c:'暖色书页'};
+  const query=new URLSearchParams(location.search);
+  let active=Object.hasOwn(variants,query.get('sheet'))?query.get('sheet'):'a';
+  let sample=['empty','saved','long'].includes(query.get('sample'))?query.get('sample'):'empty';
+  const compact=matchMedia('(max-width:959px)');
+  const path=id=>'reader.html?scene=2&sheet='+id+'&sample='+sample+'#story/'+(sample==='long'?'blog-long':'blog-7a29b3c1d46688b421747efa');
+  function mark(){
+    for(const el of $('#samples').children)el.setAttribute('aria-pressed',String(el.dataset.state===sample));
+    for(const el of $('#variants').children)el.setAttribute('aria-pressed',String(el.dataset.sheet===active));
+    $('#open').href=path(active);
+    const next=new URL(location.href);
+    next.searchParams.set('sheet',active);
+    next.searchParams.set('sample',sample);
+    history.replaceState(null,'',next);
+  }
+  function size(){
+    const scale=Math.max(.56,Math.min(1,(innerWidth-108)/1170,(innerHeight-140)/844));
+    document.documentElement.style.setProperty('--scale',scale);
+  }
+  function render(){
+    const frames=document.createDocumentFragment();
+    for(const [id,name] of Object.entries(variants)){
+      if(compact.matches&&id!==active)continue;
+      const card=document.createElement('article');
+      card.dataset.sheet=id;
+      card.innerHTML='<header><h2><b>'+id.toUpperCase()+'</b>'+name+'</h2><a target="_blank" rel="noopener">单独打开 ↗</a></header><div class="viewer"><iframe title="'+name+'" allow="clipboard-write"></iframe></div>';
+      card.querySelector('a').href=card.querySelector('iframe').src=path(id);
+      frames.append(card);
+    }
+    $('section').replaceChildren(frames);
+    size();mark();
+  }
+  for(const [id,name] of Object.entries(variants)){
+    const button=document.createElement('button');
+    button.dataset.sheet=id;
+    button.innerHTML='<b>'+id.toUpperCase()+'</b>'+name;
+    button.onclick=()=>{
+      active=id;
+      const frame=$('iframe');
+      frame.title=name;
+      frame.contentWindow.postMessage({channel:'clippings-review',sheet:id},'*');
+      mark();
+    };
+    $('#variants').append(button);
+  }
+  for(const button of $('#samples').children)button.onclick=()=>{sample=button.dataset.state;render()};
+  compact.addEventListener('change',render);
+  addEventListener('resize',size);
+  render();
+})();
+</script>
+</body>
+</html>

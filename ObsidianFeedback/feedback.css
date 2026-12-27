@@ -136,29 +136,8 @@ html:not([data-glass="original"]) #calendar-button[aria-expanded=true],
 .clip-panel button:active,.clip-dialog button:active {opacity:.7}
 .clip-panel small,.clip-dialog small {display:block;font-size:13px;color:var(--warm)}
 .clip-text p {margin:6px 0 0;font:17px/1.36 Georgia,serif;max-height:min(19dvh,96px);overflow:auto;white-space:pre-line}
-.clip-dialog {
-  margin:auto auto max(14px,env(safe-area-inset-bottom));
-  padding:16px 20px 24px;width:min(100% - 24px,450px);max-height:80dvh;
-  overflow:auto;border:0;border-radius:28px;scrollbar-width:thin;
-}
-.clip-dialog::backdrop {background:rgb(0 0 0 / .46)}
-.clip-head,.note-actions {display:flex;align-items:center;justify-content:space-between}
-.clip-dialog h2 {font:600 18px/1.2 -apple-system,sans-serif;margin:0}
-.clip-dialog h3 {margin:12px 0 5px;font:23px/1.2 Georgia,serif}
-.clip-dialog .clip-source,.clip-dialog .preview-only {color:var(--quiet);font-size:12px}
-.clip-dialog .preview-only {margin:14px 0 0;text-align:center}
-.clip-dialog blockquote,.clip-help {margin:18px 0 0;padding:13px 0 0;border:0;border-top:1px solid #ffffff25}
-.clip-dialog blockquote p {margin:5px 0;white-space:pre-line}
-.note-actions {margin-top:18px;flex-wrap:wrap;gap:4px}
-.clip-dialog .clip-link {color:var(--warm);padding:0 4px}
-.clip-dialog textarea {margin-top:18px;border:1px solid #ffffff38;border-radius:14px;width:100%;resize:vertical;padding:12px;color:#fff;background:#06060680;font:16px/1.45 -apple-system,sans-serif;min-height:124px}
-.clip-dialog .note-preview {min-height:44dvh;font:13px/1.5 ui-monospace,monospace}
-.clip-error {color:#ffc9ab}
-.clip-error:empty {display:none}
 @media(max-height:450px) {
   .clip-panel.mode-b {padding:9px 12px}
   .clip-text p {max-height:46px}
 }
 .has-feedback:has(.clip-panel.mode-b:not([hidden])) #main {padding-bottom:calc(var(--dock-clearance) + 182px)}
-.clip-dialog .remove-local {display:flex;margin:8px auto 0;font-size:14px;color:var(--quiet)}
-.clip-dialog button:focus-visible {outline:2px solid #f6d7a7;outline-offset:-1px}
