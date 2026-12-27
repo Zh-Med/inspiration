@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0f">
+<title>Inspiration · 星云里的侧光</title>
+<link rel="stylesheet" href="light-study.css">
+</head>
+<body>
+<main>
+  <aside>
+    <header><span>Inspiration</span><a id="open" target="_blank" rel="noopener">单独打开 ↗</a></header>
+    <h1>星云里的侧光</h1>
+    <div class="options" role="group" aria-label="切换侧光，重新选择可重播"></div>
+    <div class="detail" aria-live="polite">
+      <div class="line"><h2></h2><a id="source" target="_blank" rel="noopener noreferrer">NASA ↗</a></div>
+      <p></p>
+    </div>
+    <div class="controls">
+      <div class="pace" role="group" aria-label="经过侧光的频率">
+        <button id="loop" aria-pressed="true">连续预览</button><button id="flight" aria-pressed="false">自然飞行</button>
+      </div>
+      <button id="play" aria-label="暂停" title="暂停">
+        <svg viewBox="0 0 24 24"><path class="pause" d="M6 4h4v16H6zm8 0h4v16h-4z"/><path class="run" d="M6 3l14 9-14 9z"/></svg>
+      </button>
+      <button id="again" aria-label="重播这次侧光" title="重播这次侧光"><svg viewBox="0 0 24 24"><path d="M3.5 11a8.5 8.5 0 1 1 2.2 6.8M3.5 4.2V11h6.7"/></svg></button>
+      <button id="base" aria-pressed="false" title="对照同一时刻的原星云">仅星云</button>
+    </div>
+    <footer id="caption"></footer>
+  </aside>
+  <div class="viewer"><iframe title="Inspiration 星云首页"></iframe></div>
+</main>
+<script src="light-study.js"></script>
+</body>
+</html>

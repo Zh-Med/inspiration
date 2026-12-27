@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-glass="clear">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; img-src 'self' file: data:; worker-src 'none'; object-src 'none'; form-action 'none'">
+<title>Inspiration · Nebula Light</title>
+<link rel="stylesheet" href="../app/style.css">
+<style>html{scrollbar-width:none}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <header class="masthead">
+    <a href="#collections" class="brand" aria-label="Inspiration home">Inspiration</a>
+    <button class="icon-button" data-action="navigate" aria-label="Back to shelf" id="navigation-button"></button>
+  </header>
+  <main id="main" tabindex="-1"></main>
+</div>
+<button type="button" class="calendar-shortcut" id="calendar-button" aria-label="Choose a news date" aria-haspopup="dialog" aria-expanded="false" aria-controls="news-calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16M8 14h2m4 0h2M8 17h2m4 0h2"/></svg></button>
+<section id="news-calendar" class="news-calendar" popover="auto" role="dialog" aria-labelledby="calendar-month"></section>
+<dialog id="settings"><div class="sheet-head"><h2>Preferences</h2><button class="icon-button" data-action="close" aria-label="Close"></button></div><div id="settings-content"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="../app/news-dates.js"></script>
+<script src="sample-data.js"></script>
+<script src="../app/calendar.js"></script>
+<script src="../app/collection-motion.js"></script>
+<script>
+(() => {
+  if (!location.hash) history.replaceState(null,'','#collections');
+  // Never open the real store or load a content/summary client in a review frame.
+  const store = new Map();
+  Object.defineProperty(window,'localStorage',{value:{
+    getItem:key=>store.get(key)??null, setItem:(key,value)=>store.set(key,String(value)), removeItem:key=>store.delete(key)
+  }});
+  window.InspirationRuntime = {localPilot:true};
+  const {items,news,medicine,tool,tldr,date}=sampleData;
+  window.Content = {saved:[],ensure(){},snapshot:{
+    status:'ready',updatedAt:date,stories:[news,medicine],tools:[tool],bloggers:{items},
+    digests:{[date]:{updatedAt:date,items:[{eventId:news.id}]}},tldrIssues:{[date]:{date,updatedAt:date,items:[tldr]}}
+  }};
+  window.SummaryClient = {cached:item=>item.fullSummary,lookup:async item=>item.fullSummary};
+})();
+</script>
+<script src="../app/app.js"></script>
+<script src="../app/nebula.js"></script>
+<script src="light.js"></script>
+<script src="skies.js"></script>
+</body>
+</html>

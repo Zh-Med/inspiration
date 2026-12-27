@@ -1,0 +1,87 @@
+:root{color-scheme:dark;--accent:#ffe3b8;--dim:#a5a8b2;--scale:1;background:#0b0c0f;color:#f8f7f3;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+main{min-height:100dvh;display:flex;gap:clamp(42px,7vw,110px);align-items:center;justify-content:center;padding:24px 20px}
+aside{width:334px}
+header,.line,.controls,.options button{display:flex;align-items:center;justify-content:space-between}
+header{font-size:15px;font-weight:600;color:var(--accent);letter-spacing:-.3px}
+h1{font-size:29px;font-weight:580;letter-spacing:-.9px;line-height:1.25;margin:8px 0 23px}
+button,a{color:inherit;background:none;font:inherit;cursor:pointer;border:0;text-decoration:none;min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{border-radius:12px;padding:0}
+a{display:inline-flex;align-items:center;justify-content:center;font-size:12px;letter-spacing:0;color:var(--dim);font-weight:450}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{display:block;width:20px;height:20px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+.options{display:grid;gap:2px}
+.options button{height:51px;justify-content:flex-start;padding:0 15px;gap:17px;color:#d2d3da;position:relative}
+.options button span{font-variant-numeric:tabular-nums;font-size:11px;color:#868a96;letter-spacing:.6px}
+.options svg{width:32px;height:32px;stroke-width:1.35;color:#aaafbb}
+.options button[aria-pressed=true]{color:var(--accent);background:linear-gradient(103deg,#ffe0b117,#ffffff08);box-shadow:inset 0 0 0 1px #ffdfaf20}
+.options button[aria-pressed=true] :is(span,svg){color:inherit}
+.options button[aria-pressed=true]::after{content:'';margin-left:auto;width:5px;height:5px;background:var(--accent);border-radius:50%;box-shadow:0 0 7px #ffc4996b}
+.options small{display:none}
+.detail{margin:17px 4px 0;border-top:1px solid #ffffff18;padding:8px 0 0}
+h2{font-size:14px;font-weight:550;color:#efe9df}
+.detail p{font-size:13px;color:#b1b5bf;line-height:1.78;min-height:5.4em}
+.controls{gap:6px;margin-top:16px}
+.controls button{font-size:13px;color:#e5e7ed;display:flex;align-items:center;justify-content:center}
+.pace{display:flex;border-radius:22px;background:#18191e;padding:0 3px;position:relative}
+.pace button{min-width:71px;border-radius:22px;font-size:12px;color:var(--dim);position:relative;isolation:isolate}
+.pace button[aria-pressed=true]{color:white}
+.pace button[aria-pressed=true]::before{content:'';position:absolute;inset:3px 0;background:#34353c;border-radius:22px;z-index:-1;box-shadow:inset 0 1px 1px #ffffff12}
+#base{background:#17181d;color:#dadce5;width:72px;border-radius:24px}
+#base[aria-pressed=true]{background:var(--accent);color:#302619}
+#again,#play{min-width:44px;border-radius:50%}
+#play svg{stroke:none;fill:currentColor;width:16px}
+#play:not(.stopped) .run,#play.stopped .pause{display:none}
+button:disabled{opacity:.42;cursor:default}
+footer{min-height:36px;font-size:12px;color:#969aa6;margin:13px 4px 0}
+.viewer{position:relative;width:calc(390px * var(--scale));height:calc(844px * var(--scale));overflow:hidden;border-radius:calc(42px * var(--scale));outline:1px solid #ffffff29;background:#030405;box-shadow:0 22px 58px #0006}
+iframe{display:block;border:0;transform:scale(var(--scale));transform-origin:0 0;width:390px;height:844px}
+@media(hover:hover){button:not([aria-pressed=true]):hover{background:#ffffff0b}a:hover{color:var(--accent)}}
+@media(min-width:761px) and (max-height:739px){
+  main{padding-block:13px} h1{margin:0 0 12px;font-size:25px}.options button{height:44px}
+  .detail{margin-top:12px;padding-top:0}.controls{margin-top:7px}footer{margin-top:7px;min-height:18px}
+}
+@media(max-width:760px),(max-height:540px) and (orientation:landscape){
+  main{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;height:100dvh;padding:0}
+  .viewer{order:-1;flex:1;width:100%;min-height:0;border-radius:0;box-shadow:none;outline:0}
+  iframe{width:100%;height:100%;transform:none}
+  aside{position:relative;width:100%;max-width:540px;margin:auto;padding:4px 10px max(6px,env(safe-area-inset-bottom));border-top:1px solid #ffffff14}
+  header{position:absolute;right:12px;top:101px}
+  header span,h1,footer,.options button span,.options button b,.options button[aria-pressed=true]::after{display:none}
+  .options{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .options button{flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;height:52px;border-radius:10px}
+  .options svg{height:25px;width:25px}
+  .options small{display:block;font-size:12px}
+  .controls{margin:3px 0 0;gap:1px}
+  .pace button{min-width:clamp(61px,18vw,75px)}
+  #base{font-size:12px;width:65px}
+  .detail{border:0;margin:0 3px;padding:0;display:contents}
+  .line{margin-left:5px;margin-right:88px;justify-content:flex-start;gap:14px}
+  h2{font-size:12px}
+  .detail p{font-size:12px;line-height:1.5;min-height:3em;margin:-4px 5px 3px}
+  aside{display:flex;flex-direction:column}
+  .options{order:-2}.controls{order:-1}
+}
+@media(max-width:760px) and (max-height:620px),(max-height:540px) and (orientation:landscape){
+  .detail p{display:none}.options svg{display:none}.options button{height:44px}
+  header{top:94px}.line{height:38px}
+}
+@media(max-width:760px) and (orientation:landscape),(max-height:540px) and (orientation:landscape){
+  main{flex-direction:row}
+  aside{width:calc(285px + env(safe-area-inset-right));margin:auto 0;padding:8px max(8px,env(safe-area-inset-right)) 8px 8px}
+  .options{grid-template-columns:repeat(3,1fr)}
+  .options button{height:47px}.options svg{display:block}
+  .controls{flex-wrap:wrap}.pace{width:100%;margin-bottom:5px}.pace button{flex:1}
+  .detail p{display:block}.line{margin-right:0}.line a{display:none}
+  header{top:206px;right:max(12px,env(safe-area-inset-right))}.viewer{height:100%;width:auto}
+}
+@media(max-width:360px) and (min-height:621px){.detail p{min-height:4.5em}}
+@media(orientation:landscape) and (max-height:540px){
+  .detail p{min-height:4.5em}
+  .viewer{padding-left:env(safe-area-inset-left)}
+}
+@media(orientation:landscape) and (max-height:320px){.detail p{display:none}}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){
+  aside .detail p,aside footer{color:#eee}
+}

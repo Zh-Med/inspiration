@@ -4,7 +4,7 @@
  const nebula=window.InspirationNebula;
  const ctx=canvas.getContext('2d',nebula?{alpha:false,willReadFrequently:true}:undefined);if(!ctx)return;
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- let width=0,height=0,stars=[],panels=[],frame=0,timer=0,last=0,elapsed=0,skyDrawTime=0,lastLight=-Infinity,inactive=false;
+ let density=0,width=0,height=0,stars=[],panels=[],frame=0,timer=0,last=0,elapsed=0,skyDrawTime=0,lastLight=-Infinity,inactive=false;
  const stats={draws:0,lightUpdates:0,pixelRatio:1};
  const sprites=new Map();
  function sprite(rgb,halo){
@@ -23,12 +23,12 @@
   nebula?.measure(width,height,panels,stats.pixelRatio);
  }
  function resize(){
-  width=innerWidth;height=innerHeight;
+  density=devicePixelRatio||1;width=innerWidth;height=innerHeight;
   // Reserve space for the five cloud samples and the glass edge maps.
   const tight=height<540||width<360;
   const dpr=nebula
-    ? Math.min((devicePixelRatio||1)*(tight ? .65:.79),tight ? .95:1.12,Math.sqrt(1_000_000/Math.max(1,width*height)))
-    : Math.min(devicePixelRatio||1,1.5,Math.sqrt(1_500_000/Math.max(1,width*height)));
+    ? Math.min(density*(tight ? .65:.79),tight ? .95:1.12,Math.sqrt(1_000_000/Math.max(1,width*height)))
+    : Math.min(density,1.5,Math.sqrt(1_500_000/Math.max(1,width*height)));
   stats.pixelRatio=dpr;
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
   seed=7241;
@@ -93,6 +93,7 @@
   canvas.dataset.running='true';schedule();
  }
  function sync(){
+  if(density!==(devicePixelRatio||1))return resize();
   cancel();last=0;measure();
   canvas.hidden=!skyVisible();canvas.dataset.running='false';
   if(!document.hidden&&skyVisible())draw(true);
@@ -106,5 +107,11 @@
  addEventListener('focus',()=>{inactive=false;document.documentElement.classList.remove('window-inactive');sync()});
  document.addEventListener('visibilitychange',sync);motion.addEventListener('change',sync);
  window.ScenePerformance={snapshot:()=>({...stats,...nebula?.stats(),backingPixels:canvas.width*canvas.height,stars:stars.length,running:active(),targetFPS:1000/interval()})};
+ // A window can move between displays without changing its CSS dimensions.
+ function trackDisplay(){
+  const display=matchMedia('(resolution: '+(devicePixelRatio||1)+'dppx)');
+  display.addEventListener('change',()=>{resize();trackDisplay()},{once:true});
+ }
+ if(nebula)trackDisplay();
  resize();
 })();

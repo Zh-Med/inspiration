@@ -5,7 +5,7 @@
  const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});if(!ctx)return;
  const glass=window.ReviewGlass;
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- let width=0,height=0,stars=[],panels=[],frame=0,timer=0,last=0,elapsed=0,skyDrawTime=0,lastLight=-Infinity,inactive=false;
+ let density=0,width=0,height=0,stars=[],panels=[],frame=0,timer=0,last=0,elapsed=0,skyDrawTime=0,lastLight=-Infinity,inactive=false;
  const stats={draws:0,lightUpdates:0,pixelRatio:1};
  const sprites=new Map();
  function sprite(rgb,halo){
@@ -24,9 +24,9 @@
   glass.measure(width,height,panels,stats.pixelRatio);
  }
  function resize(){
-  width=innerWidth;height=innerHeight;
+  density=devicePixelRatio||1;width=innerWidth;height=innerHeight;
   const tight=height<540||width<360;
-  const dpr=Math.min((devicePixelRatio||1)*(tight ? .65:.79),tight ? .95:1.12,Math.sqrt(1_000_000/Math.max(1,width*height)));
+  const dpr=Math.min(density*(tight ? .65:.79),tight ? .95:1.12,Math.sqrt(1_000_000/Math.max(1,width*height)));
   stats.pixelRatio=dpr;
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
   seed=7241;
@@ -65,7 +65,7 @@
    const alpha=Math.min(.98,star.alpha*Math.pow(star.initialZ/star.z,.25))*fade;
    const rgb=star.tint>.82?'244,229,199':star.tint<.25?'204,222,245':'237,240,242';
    // Project the light through the moving bubble without changing star state.
-   if(glass.project(x,y)){x=glass.x;y=glass.y}
+   if(glass.project?.(x,y)){x=glass.x;y=glass.y}
    ctx.globalAlpha=alpha;ctx.drawImage(sprite(rgb,radius>.8),x-radius*6,y-radius*6,radius*12,radius*12);
 
   }
@@ -89,7 +89,7 @@
  }
  const skyVisible=()=>document.body.classList.contains('news-reading')||document.body.classList.contains('collections-view')||document.body.classList.contains('collection-transition-active');
  const transitioning=()=>document.body.classList.contains('collection-transition-active');
- const active=()=>!document.hidden&&!inactive&&skyVisible()&&!motion.matches&&!transitioning()&&!document.querySelector('.clip-dialog[open]');
+ const active=()=>!document.hidden&&!inactive&&!glass.paused&&skyVisible()&&!motion.matches&&!transitioning()&&!document.querySelector('.clip-dialog[open]');
  new MutationObserver(sync).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
  const interval=()=>1000/(document.body.classList.contains('news-reading')?18:24);
  function cancel(){cancelAnimationFrame(frame);clearTimeout(timer);frame=0;timer=0}
@@ -100,6 +100,7 @@
   canvas.dataset.running='true';schedule();
  }
  function sync(){
+  if(density!==(devicePixelRatio||1))return resize();
   cancel();last=0;measure();
   canvas.hidden=!skyVisible();canvas.dataset.running='false';
   if(!document.hidden&&skyVisible())draw(true);
@@ -113,5 +114,10 @@
  addEventListener('focus',()=>{inactive=false;document.documentElement.classList.remove('window-inactive');sync()});
  document.addEventListener('visibilitychange',sync);motion.addEventListener('change',sync);
  window.ScenePerformance={snapshot:()=>({...stats,...glass.stats(),backingPixels:canvas.width*canvas.height,stars:stars.length,running:active(),targetFPS:1000/interval()})};
- resize();
+ // Moving a review window between displays can change DPR without resizing the iframe.
+ function trackDisplay(){
+  const display=matchMedia('(resolution: '+(devicePixelRatio||1)+'dppx)');
+  display.addEventListener('change',()=>{resize();trackDisplay()},{once:true});
+ }
+ trackDisplay();resize();
 })();

@@ -84,12 +84,12 @@
   }
 
   // The upper half holds a detailed dust lane. Four smaller clouds share
-  // the lower half. A single eight-row scratch buffer bounds peak memory.
+  // the lower half. A single four-row scratch buffer bounds peak memory.
   function bake(){
-    const stripe=brush.createImageData(size,8),data=stripe.data;
+    const stripe=brush.createImageData(size,4),data=stripe.data;
     const slice=size*.75;
-    for(let row=0;row<atlas.height;row+=8){
-      for(let j=0;j<8;j++){
+    for(let row=0;row<atlas.height;row+=4){
+      for(let j=0;j<4;j++){
         const near=row+j<slice;
         const rowSize=near?slice:slice/2;
         const colSize=near?size:size/2;
@@ -175,7 +175,7 @@
     }
   }
 
-  function paint(ctx,t){
+  function paintClouds(ctx,t){
     visible=0;
     if(!ready||!size)return;
     travel=t*.12;
@@ -189,6 +189,144 @@
       const roll=id===0?-.077:(random(id,5)-.5)*2.85;
       nebula(ctx,id,z,x,y,roll);
     }
+  }
+
+  // The molecular cloud wall uses the same focal length, camera and clock as
+  // the stars. Its three illuminating stars and the gas move together.
+  const limit=x=>min(1,max(0,x));
+  let ctx,z,cx,cy,ca,sa,strength;
+  // Local coordinates are in the sky's moving reference frame (384 units per
+  // world unit). The beam, dust and source never depend on a control's bounds.
+  const scale=384;
+  const wallBlue=[134,184,249],white=[194,221,255],gold=[250,188,124],
+        peach=[255,213,166],rust=[221,116,89],ice=[149,218,234];
+  function at(x,y,depth=0){
+    const k=focal/(scale*z+depth);
+    return [vx+(cx+ca*x-sa*y)*k,vy+(cy+sa*x+ca*y)*k,k];
+  }
+  function color(rgb,a){return 'rgba('+rgb+','+limit(a)+')'}
+  const halo=[[0,1],[.021,.83],[.063,.55],[.17,.29],[.44,.097],[1,0]];
+  function glow(x,y,depth,r,rgb,a,core=0){
+    const [u,v,k]=at(x,y,depth),radius=k*r;
+    if(radius<.1||u+radius<0||u-radius>width||v+radius<0||v-radius>height)return;
+    const g=ctx.createRadialGradient(u,v,0,u,v,radius);
+    for(const [p,m] of halo)g.addColorStop(p,color(rgb,a*m));
+    ctx.fillStyle=g;ctx.fillRect(u-radius,v-radius,radius*2,radius*2);
+    if(core){
+      ctx.fillStyle=color([255,248,231],.97);
+      ctx.beginPath();ctx.arc(u,v,min(3.1,k*core),0,2*Math.PI);ctx.fill();
+    }
+  }
+
+  // One reusable set of projected cross sections. Integrate a sparse stack
+  // of progressively thinner scattering layers and taper along the dust.
+  const N=84,edges=new Float32Array((N+1)*4);
+  const grain=(x,p)=>.43*sin(x*.046+p)+.26*sin(x*.093+2*p)+.20*cos(x*.164-3*p)+.11*sin(x*.34+p);
+  function veil(x0,x1,curve,depth,rgb,gain,levels=10,fall=.5){
+    for(let i=0;i<=N;i++){
+      const x=x0+(x1-x0)*i/N;
+      let y,r,d;
+      if(typeof curve==='function'){
+        [y,r,d=0]=curve(x);
+      }else{
+        y=curve[3*i];r=curve[3*i+1];d=curve[3*i+2];
+      }
+      const k=focal/(scale*z+depth+d),offset=i*4;
+      edges[offset]=vx+(cx+ca*x-sa*y)*k;
+      edges[offset+1]=vy+(cy+sa*x+ca*y)*k;
+      edges[offset+2]=-sa*r*k;
+      edges[offset+3]=ca*r*k;
+    }
+    // Nested equal-brightness contours fade both along and across a
+    // filament. Solid fills avoid compounded gradient dithering in the dark.
+    ctx.fillStyle=color(rgb,1);
+    for(let l=0;l<levels;l++){
+      const b=(l+.5)/levels,span=sqrt(b),t=1.74*b*b+.065;
+      const start=max(0,Math.floor(N*fall*(1-span))),end=min(N,Math.ceil(N*(fall+(1-fall)*span)));
+      ctx.globalAlpha=limit(strength*gain*(1.58-1.16*b)/levels);
+      ctx.beginPath();
+      for(let dir=1;dir>=-1;dir-=2){
+        for(let i=dir===1?start:end;i>=start&&i<=end;i+=dir){
+          const q=(i/N-fall)/(i/N<fall?fall:1-fall);
+          const r=dir*t*sqrt(max(0,1-q*q/b)),j=i*4;
+          ctx.lineTo(edges[j]+edges[j+2]*r,edges[j+1]+edges[j+3]*r);
+        }
+      }
+      ctx.closePath();ctx.fill();
+    }
+    ctx.globalAlpha=strength;
+  }
+
+  // Adjacent ionized, irradiated and shielded layers of a molecular wall.
+  // Cache the ten stationary profiles once (10,200 bytes). Together with
+  // the four-row bake stripe, noise field and edges they stay below 24 KiB.
+  function buildWall(){
+    const layers=[];
+    function layer(x0,x1,offset,radius,crumple,depth,rgb,gain,levels,fall){
+      const profile=new Float32Array(3*(N+1));
+      for(let i=0;i<=N;i++){
+        const x=x0+(x1-x0)*i/N;
+        const coast=13*sin(x*.016)+6*cos(x*.035)+6*grain(x,3.7)+2*grain(x*3,6);
+        profile[3*i]=coast+offset+crumple*grain(x,0);
+        profile[3*i+1]=radius*(1+.26*grain(x,2));
+        profile[3*i+2]=6*sin(.027*x);
+      }
+      layers.push([x0,x1,profile,depth,rgb,gain,levels,fall]);
+    }
+    layer(-391,403,-59,57,8,6,wallBlue,.21,12,.63);
+    layer(-420,390,31,47,5,0,rust,.33,14,.46);
+    layer(-358,423,6,18,2,0,gold,.51,10,.47);
+    layer(-414,360,0,3.3,0,0,peach,.58,6,.55);
+    layer(-393,340,-9,4,.6,0,ice,.26,5,.67);
+    for(let n=1;n<6;n++)layer(-355,333,n*11,1+n,7+n,-n*4,rust,.098,4,.31+.08*n);
+    return layers;
+  }
+  let layers;
+  function ridge(){
+    layers??=buildWall();
+    for(const layer of layers)veil(...layer);
+    glow(148,-108,-6,137,wallBlue,.59,1.5);
+    glow(163,-103,-4,42,white,.51,1);
+    glow(130,-119,3,34,white,.46,.83);
+  }
+
+  const brushes={at,glow,veil,grain};
+  function illuminate(c,age,x,y,tilt,draw=ridge){
+    if(!ready||!size)return 0;
+    z=1.36-age*.12;
+    strength=fade((2.25-z)/.57)*fade((z-.46)/.49);
+    if(strength<.002)return 0;
+    cx=x;cy=y*min(1,max(.18,(vy-143)*scale*1.36/(179*focal)));
+    ca=cos(tilt);sa=sin(tilt);
+    ctx=c;
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=strength;
+    draw(brushes);
+    ctx.restore();
+    return strength;
+  }
+
+  // Keep encounter spacing independent of the nebula and star generators.
+  function variation(n){
+    const v=sin(n*78.23+11.2)*43758.545;
+    return v-floor(v);
+  }
+  let peak=1.65,pass=0,wallLight=0;
+  function paint(ctx,t){
+    paintClouds(ctx,t);
+    if(!ready||!size){wallLight=0;return}
+    // Reading can advance the shared star clock while the homepage is hidden.
+    while(t>peak+7.6){
+      pass++;
+      peak+=29+variation(pass+8)*17;
+    }
+    const age=reduced.matches?0:t-peak;
+    if(age < -7.5){wallLight=0;return}
+    const x=67+(pass?54*(variation(pass+16)-.5):0);
+    const y=-174+(pass?67*(variation(pass+37)-.5):0);
+    const tilt=-.62+(pass ? .42*(variation(pass+2)-.5):0);
+    wallLight=illuminate(ctx,age,x,y,tilt);
   }
   solid.addEventListener('change',()=>document.dispatchEvent(new Event('collectionsceneupdate')));
 
@@ -277,7 +415,7 @@
     if(!surface||surface.contains(e.relatedTarget))return;
     surface.style.removeProperty('--px');surface.style.removeProperty('--py');
   });
-  window.InspirationNebula={measure,paint,finish,
-    stats:()=>({nebula:ready&&size>0,builds,travel,visible,vx,vy,lenses:panes.length,lightPixels:atlas.width*atlas.height,
+  window.InspirationNebula={measure,paint,paintClouds,illuminate,finish,
+    stats:()=>({nebula:ready&&size>0,builds,travel,visible,vx,vy,wallLight:ready?wallLight:0,wallPass:pass,wallBytes:edges.byteLength+(layers?.length||0)*3*(N+1)*4,lenses:panes.length,lightPixels:atlas.width*atlas.height,
       stripBytes:lenses.reduce((n,l)=>n+l.w*l.h*4,0),mapBytes:lenses.reduce((n,l)=>n+l.map.byteLength+l.shine.byteLength+l.samples.byteLength,0)})};
 })();

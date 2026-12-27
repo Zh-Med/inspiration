@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 const read=name=>readFile(new URL(name,import.meta.url),'utf8');
-const [production,original,review,optics]=await Promise.all(['../app/nebula.js','../app/scene.js','skies.js','glass.js'].map(read));
+const [lighting,production,original,review,optics]=await Promise.all(['light.js','../app/nebula.js','../app/scene.js','skies.js','glass.js'].map(read));
 
 function flight(scene,w=390,h=844,dpr=3){
+  let contours=0;
+  const samples=[];
   const clock=new Map(),events={},points=[],layers=[];
   const media={matches:false,addEventListener(){}};
   const classes=new Set(['collections-view']);
@@ -16,9 +18,15 @@ function flight(scene,w=390,h=844,dpr=3){
   const gradient=()=>({addColorStop(){}});
   const ctx={
     clearRect(){points.length=0},setTransform(){},fillRect(){},beginPath(){},arc(){},fill(){},
-    createRadialGradient:gradient,createLinearGradient:gradient,
+    createRadialGradient:gradient,createLinearGradient:gradient,createConicGradient:gradient,
+    closePath(){contours++},
     stroke(){},save(){},restore(){},rotate(){},scale(){},transform(){},translate(x,y){layers.push([x,y])},
-    moveTo(){},lineTo(){},createImageData:pixels,putImageData(){},getImageData:(x,y,w,h)=>pixels(w,h),
+    moveTo(){},lineTo(x,y){
+      if(scene!=='light'&&scene!=='home')return;
+      if(!Number.isFinite(x)||!Number.isFinite(y))throw Error('Invalid light projection');
+      if(samples.length<24)samples.push(x,y,this.globalAlpha);
+    },
+    createImageData:pixels,putImageData(){},getImageData:(x,y,w,h)=>pixels(w,h),
     drawImage(c,x,y,w,h){if(c.width===96)points.push([x+w/2,y+h/2,w,this.globalAlpha])}
   };
   const canvas=()=>({dataset:{},setAttribute(){},getContext(){ctx.canvas=this;return ctx}});
@@ -39,9 +47,13 @@ function flight(scene,w=390,h=844,dpr=3){
       observe(_,options){if(options.attributeFilter?.includes('open'))openChanged=this.fn}
     },setTimeout:wait,clearTimeout:clear,
     requestAnimationFrame:fn=>wait(fn,1000/120),cancelAnimationFrame:clear});
-  if(scene!==null)vm.runInContext(scene==='home'?production:optics,env);
+  if(scene!==null)vm.runInContext(scene==='home'||scene==='light'?production:optics,env);
+  if(scene==='light')vm.runInContext(lighting,env);
   vm.runInContext(scene===null||scene==='home'?original:review,env);
-  return {points,layers,stats:()=>env.window.ScenePerformance.snapshot(),pending:()=>clock.size,
+  return {points,layers,samples,stats:()=>env.window.ScenePerformance.snapshot(),pending:()=>clock.size,
+    light:(action,opts={})=>events.message({source:host,data:{channel:'nebula-light',action,...opts}}),
+    contours:()=>contours,
+    density(value){env.devicePixelRatio=value;events.collectionsceneupdate()},
     select:(scene,skip=false)=>events.message({source:host,data:{channel:'inspiration-review',scene,skip}}),
     dialog(open){modal=open?{}:null;openChanged()},
     hide(){doc.hidden=true;events.visibilitychange()},
@@ -51,7 +63,7 @@ function flight(scene,w=390,h=844,dpr=3){
         const [key,next]=clock.entries().next().value;
         if(next.at>end)break;
         clock.delete(key);now=next.at;
-        if(next.fn.name==='tick')points.length=layers.length=0;
+        if(next.fn.name==='tick')points.length=layers.length=samples.length=0;
         next.fn(now);
       }
       now=end;
@@ -132,4 +144,87 @@ test('Clippings suspends the sky and restores only one timer when closed',()=>{
   demo.dialog(false);demo.dialog(false);
   assert.equal(demo.pending(),1);
   demo.advance(100);assert.ok(demo.stats().draws>paused);
+});
+
+test('Six light studies share the shipped camera, texture, stars and refraction maps',()=>{
+  const home=flight('home'),light=flight('light');
+  const signatures=new Set();
+  for(let mode=1;mode<=6;mode++){
+    const count=light.contours();
+    light.light('choose',{mode});
+    signatures.add(light.contours()-count);
+    light.advance(100);home.advance(100);
+    const s=light.stats(),b=home.stats();
+    assert.equal(s.light,mode);
+    assert.ok(s.visibleLight>0 && light.contours()>count);
+    assert.equal(s.builds,1);
+    assert.equal(light.pending(),1);
+    assert.deepEqual(light.points,home.points);
+    assert.deepEqual(light.layers,home.layers);
+    for(const key of ['backingPixels','stripBytes','mapBytes','lightPixels'])assert.equal(s[key],b[key]);
+  }
+  assert.equal(signatures.size,6);
+});
+
+test('Paused comparisons preserve the flight position, and a natural pass has a dark interval',()=>{
+  const light=flight('light');
+  light.advance(350);
+  light.light('pause',{paused:true});
+  const s=light.stats(),count=light.contours();
+  light.light('compare',{compare:true});
+  light.advance(1000);
+  assert.equal(light.pending(),0);
+  assert.equal(light.stats().visibleLight,0);
+  assert.equal(light.contours(),count);
+  light.light('compare',{compare:false});
+  assert.equal(light.stats().travel,s.travel);
+  assert.equal(light.stats().visibleLight,s.visibleLight);
+  light.light('pause',{paused:false});
+  light.light('choose',{mode:1,natural:true});
+  light.advance(12000);
+  assert.equal(light.stats().pass,1);
+  assert.ok(light.stats().wait>0);
+  assert.equal(light.stats().visibleLight,0);
+  assert.equal(light.pending(),1);
+  light.advance(1000*(light.stats().wait+6));
+  assert.ok(light.stats().visibleLight>.95);
+  light.hide();assert.equal(light.pending(),0);
+});
+
+test('Production uses the selected natural cloud wall, including its gaps and second encounter',()=>{
+  const home=flight('home'),preview=flight('light');
+  assert.equal(preview.stats().light,3);
+  assert.equal(preview.stats().natural,true);
+  const check=(ms,lit)=>{
+    home.advance(ms);preview.advance(ms);
+    const s=home.stats(),ref=preview.stats();
+    assert.equal(s.wallLight,ref.visibleLight);
+    assert.equal(s.wallPass,ref.pass);
+    assert.equal(s.wallLight>0,lit);
+    assert.equal(home.samples.length>0,lit);
+    assert.deepEqual(home.samples,preview.samples);
+    assert.deepEqual(home.points,preview.points);
+    assert.equal(home.pending(),1);
+    assert.equal(s.builds,1);
+    // Field, bake stripe, cached wall and projected edges share the scratch budget.
+    assert.ok(s.wallBytes>0 && s.wallBytes+4096+304*4*4<=24*1024);
+  };
+  check(1500,true);
+  check(11000,false);
+  assert.equal(home.stats().wallPass,1);
+  const n=home.contours();
+  check(2000,false);
+  assert.equal(home.contours(),n);
+  check(1000*(preview.stats().wait+6),true);
+});
+
+test('Changing display density without a viewport resize keeps the wall and a single timer',()=>{
+  const home=flight('home');
+  for(const [dpr,ratio] of [[1,.79],[3,1.12]]){
+    home.density(dpr);
+    const s=home.stats();
+    assert.equal(s.pixelRatio,ratio);
+    assert.ok(s.nebula&&s.wallLight>0);
+    assert.equal(home.pending(),1);
+  }
 });
