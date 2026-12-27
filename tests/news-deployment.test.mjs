@@ -48,6 +48,10 @@ test('static export copies only public assets and records; works under a reposit
   vm.runInNewContext(await readFile('app/content.js','utf8'),context);await context.window.Content.refresh();assert.equal(requested,'https://user.github.io/Inspiration/data/content.json');
   await context.window.Content.ensure('news/2026-11-12');assert.equal(requested,'https://user.github.io/Inspiration/data/digests/2026-11-12.json');
   const sw=await readFile(join(out,'sw.js'),'utf8');assert.ok(sw.includes("relative.startsWith('data/')"));assert.ok(!/PREFIX\+'v\d+'/.test(sw));
+  const shell=await readFile(join(out,'index.html'),'utf8');
+  assert.ok(files.includes('nebula.js')&&sw.includes("'nebula.js'"));
+  assert.match(shell,/<script src="nebula\.js" defer><\/script><script src="scene\.js" defer>/);
+  assert.ok(!files.includes('ObsidianFeedback'));
   for(const asset of assets)assert.ok(files.includes(asset));
  }finally{await rm(temp,{recursive:true,force:true})}
 });

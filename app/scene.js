@@ -1,7 +1,8 @@
 // One sky, one moving area light. The glass samples a common screen-space field.
 (()=>{
  const canvas=document.createElement('canvas');canvas.id='night-sky';canvas.setAttribute('aria-hidden','true');document.body.prepend(canvas);
- const ctx=canvas.getContext('2d');if(!ctx)return;
+ const nebula=window.InspirationNebula;
+ const ctx=canvas.getContext('2d',nebula?{alpha:false,willReadFrequently:true}:undefined);if(!ctx)return;
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
  let width=0,height=0,stars=[],panels=[],frame=0,timer=0,last=0,elapsed=0,skyDrawTime=0,lastLight=-Infinity,inactive=false;
  const stats={draws:0,lightUpdates:0,pixelRatio:1};
@@ -19,9 +20,16 @@
  let seed=7241;const random=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
  function measure(){
   panels=[...document.querySelectorAll('body > .app .collection-card')].map(el=>({el,rect:el.getBoundingClientRect()})).filter(p=>p.rect.width>0);
+  nebula?.measure(width,height,panels,stats.pixelRatio);
  }
  function resize(){
-  width=innerWidth;height=innerHeight;const dpr=Math.min(devicePixelRatio||1,1.5,Math.sqrt(1_500_000/Math.max(1,width*height)));stats.pixelRatio=dpr;
+  width=innerWidth;height=innerHeight;
+  // Reserve space for the five cloud samples and the glass edge maps.
+  const tight=height<540||width<360;
+  const dpr=nebula
+    ? Math.min((devicePixelRatio||1)*(tight ? .65:.79),tight ? .95:1.12,Math.sqrt(1_000_000/Math.max(1,width*height)))
+    : Math.min(devicePixelRatio||1,1.5,Math.sqrt(1_500_000/Math.max(1,width*height)));
+  stats.pixelRatio=dpr;
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
   seed=7241;
   const focal=Math.max(width,height)*.62;
@@ -35,9 +43,12 @@
  function draw(forceLight=false){
   if(document.hidden)return;
   // Continuous orbital movement of a broad light in front of the display plane.
-  const t=elapsed/1000,lampX=width*(.48+.44*Math.sin(t*.30)),lampY=height*.17+height*.15*Math.sin(t*.23+.6),lampZ=190;
+  const t=elapsed/1000,lampX=width*(.48+.44*Math.sin(t*.30)),lampY=height*.17+height*.15*Math.sin(t*.23+.6);
   if(!canvas.hidden){
-  ctx.clearRect(0,0,width,height);
+  if(nebula){
+   ctx.fillStyle='#030405';ctx.fillRect(0,0,width,height);
+   nebula.paint(ctx,t);
+  }else ctx.clearRect(0,0,width,height);
   stats.draws++;ctx.drawImage(spillTexture,lampX-width*.8,lampY-width*.8,width*1.6,width*1.6);
   // Project a 3D stellar field through a slowly advancing, laterally moving camera.
   // Depth changes angular velocity and apparent size; no flat wrapping or blinking.
@@ -60,21 +71,14 @@
    ctx.globalAlpha=alpha;ctx.drawImage(sprite(rgb,radius>.8),x-radius*6,y-radius*6,radius*12,radius*12);
 
   }
+  ctx.globalAlpha=1;nebula?.finish(ctx);
   }
   ctx.globalAlpha=1;skyDrawTime=elapsed;
   if(!forceLight&&elapsed-lastLight<1000/12)return;lastLight=elapsed;stats.lightUpdates++;
   for(const {el,rect:r} of panels){
    const dx=lampX-(r.left+r.width/2),dy=lampY-(r.top+r.height/2);
-   const distance=Math.hypot(dx,dy,lampZ),incidence=lampZ/distance;
-   // Inverse-square falloff and incidence couple all three panes to the same light.
-   const power=Math.min(.68,.08+.58*incidence*incidence*incidence);
-   el.style.setProperty('--lamp-x',`${(lampX-r.left).toFixed(2)}px`);
-   el.style.setProperty('--lamp-y',`${(lampY-r.top).toFixed(2)}px`);
-   el.style.setProperty('--lamp-power',power.toFixed(4));
    el.style.setProperty('--reflection-x',`${(r.width*.5+dx*.36).toFixed(2)}px`);
    el.style.setProperty('--reflection-y',`${(r.height*.5+dy*.36).toFixed(2)}px`);
-   el.style.setProperty('--edge-light',(.10+.36*incidence*incidence).toFixed(4));
-
   }
  }
  const skyVisible=()=>document.body.classList.contains('news-reading')||document.body.classList.contains('collections-view')||document.body.classList.contains('collection-transition-active');
@@ -101,6 +105,6 @@
  addEventListener('blur',()=>{inactive=true;document.documentElement.classList.add('window-inactive');sync()});
  addEventListener('focus',()=>{inactive=false;document.documentElement.classList.remove('window-inactive');sync()});
  document.addEventListener('visibilitychange',sync);motion.addEventListener('change',sync);
- window.ScenePerformance={snapshot:()=>({...stats,backingPixels:canvas.width*canvas.height,stars:stars.length,running:active(),targetFPS:1000/interval()})};
+ window.ScenePerformance={snapshot:()=>({...stats,...nebula?.stats(),backingPixels:canvas.width*canvas.height,stars:stars.length,running:active(),targetFPS:1000/interval()})};
  resize();
 })();

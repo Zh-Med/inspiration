@@ -81,7 +81,7 @@ iframe{display:block;width:390px;height:844px;border:none;transform:scale(var(--
   const compact=matchMedia('(max-width:959px)');
   function path(id){
     const source=archive?'&compare=1&sheet='+id:id==='calendar'?'&panel=calendar':'';
-    return 'reader.html?scene=2'+source+'&sample='+sample+'#story/'+(sample==='long'?'blog-long':'blog-7a29b3c1d46688b421747efa');
+    return 'reader.html?scene=1'+source+'&sample='+sample+'#story/'+(sample==='long'?'blog-long':'blog-7a29b3c1d46688b421747efa');
   }
   function mark(){
     for(const el of $('#samples').children)el.setAttribute('aria-pressed',String(el.dataset.state===sample));

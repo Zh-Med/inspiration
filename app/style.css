@@ -97,23 +97,20 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 #navigation-button[hidden]{display:none}
 .collections-view .masthead{justify-content:center;height:calc(86px + env(safe-area-inset-top))}
 .collections-view .brand{font-size:26px;font-weight:650;letter-spacing:-.5px}
-.collection-search{background:#1c1c1e;border-radius:12px;padding:5px 12px;margin:6px 0 28px;color:#a7a3a0}
-.collection-search input{font-size:17px;height:34px}
-/* Five compact glass lenses share the scene's moving front light. */
+.collection-search{position:relative;overflow:hidden;border-radius:99px;height:46px;padding:0 16px;margin:6px 0 26px}
+.collection-search input{font-size:17px;height:34px;color:white;caret-color:#ffe4b8;outline:none;text-shadow:0 1px 3px #030711cb}
+.collection-search input::placeholder{color:#e3e6ea}
+.collection-search:focus-within{outline:2px solid #ffe4b8;outline-offset:3px}
 .collection-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%;isolation:isolate}
-.collection-card{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:6px;min-width:0;min-height:44px;aspect-ratio:1.12;padding:clamp(6px,1.8vw,10px);border-radius:14px;overflow:hidden;color:#fff8eb;background-color:#b8ad8c08;border:1px solid rgba(247,242,222,calc(.12 + var(--edge-light,.2)*.45));box-shadow:0 5px 13px #00000030,inset 0 1px 1px #ffffff4d,inset 1px 0 1px #fff9df24,inset 0 -1px 1px #a99b7338;transition:background-color .2s,transform .3s var(--ease)}
-.collection-card::before{content:'';position:absolute;z-index:-1;pointer-events:none;left:0;top:0;width:240px;height:200px;background:radial-gradient(ellipse at center,#fffaf052 0%,#dfdbc61a 32%,transparent 68%);transform:translate3d(calc(var(--reflection-x,0px) - 120px),calc(var(--reflection-y,0px) - 100px),0);opacity:var(--lamp-power,.35)}
-.collection-card::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset -1px -1px 1px #ffffff20;background:linear-gradient(145deg,#fffff5a3,transparent 30%,#e8e2c51f 55%,#ffffef70 78%,transparent);padding:1px;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:calc(.35 + var(--lamp-power,.35)*.65)}
-.collection-card:hover{background-color:#d1cbbb14;text-decoration:none}
-.collection-card:active{transform:scale(.975)}
-.collection-card h2{font-size:clamp(10px,3vw,14px);font-weight:550;line-height:1.2;letter-spacing:-.3px;margin:0;white-space:nowrap;text-shadow:0 1px 3px #0009}
-.collection-updated{flex-shrink:0;color:#f3ebd8;text-shadow:0 1px 3px #0009}
+.collection-card{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:6px;min-width:0;min-height:44px;aspect-ratio:1.12;padding:clamp(7px,1.9vw,10px);border-radius:clamp(16px,4.9vw,22px);overflow:hidden;transition:transform .3s var(--ease)}
+.collection-card:hover{text-decoration:none}
+.collection-card h2{font-size:clamp(10px,2.9vw,14px);font-weight:550;line-height:1.2;letter-spacing:-.3px;margin:0;white-space:nowrap;text-shadow:0 1px 3px #030711cb}
+.collection-updated{flex-shrink:0;color:#f0ece5;text-shadow:0 1px 3px #030711cb}
 .collection-empty{grid-column:1/-1;color:var(--muted);padding-top:18px}
 
 
-@media(max-width:540px){.collection-card{padding:clamp(5px,1.4vw,7px);aspect-ratio:1}}
+@media(max-width:540px){.collection-card{aspect-ratio:1}}
 @media(max-width:359px){.collection-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.collection-card h2{font-size:13px}}
-@media(min-width:541px){.collection-card{padding:clamp(7px,1.5vw,12px)}.collection-card h2{font-size:clamp(14px,2.5vw,18px)}}
 /* A quiet champagne pulse belongs to the name on every surface. */
 .masthead .brand{color:#e3d4b7;animation:brand-breath 6.8s ease-in-out infinite}
 @keyframes brand-breath{0%,100%{opacity:.74}45%{opacity:1}70%{opacity:.89}}
@@ -262,19 +259,46 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 ::view-transition-new(root){animation:route-in 450ms ease-out both}
 @keyframes route-out{to{opacity:0}}
 @keyframes route-in{from{opacity:0}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.collection-card::before{animation:none}::view-transition-group(*){animation-duration:0s}}
+@media(prefers-reduced-motion:reduce){::view-transition-group(*){animation-duration:0s}}
 
 /* Quiet depth behind the overview; shelves retain their black stage. */
 #night-sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;background:#030405}
 #night-sky[hidden]{display:none}
 .app{position:relative;z-index:1}
-:root{--film-stops:#c7c2af28,#77756e19 55%,#a6a18f21;--film-filter:blur(28px) saturate(75%)}
-.collection-card{background-image:linear-gradient(135deg,var(--film-stops));backdrop-filter:var(--film-filter);-webkit-backdrop-filter:var(--film-filter)}
-/* Web approximation of liquid glass: transparent body, bright curved rim. */
-.collection-card{--film-stops:#f8f3dc18,#b7b5aa08 46%,#ded7c614;--film-filter:blur(12px) saturate(135%) brightness(1.08)}
-@media(prefers-reduced-transparency:reduce){.collection-card{background:#292820;backdrop-filter:none;-webkit-backdrop-filter:none}.collection-card::before,.collection-card::after{display:none}}
-@supports not (backdrop-filter:blur(1px)){.collection-card{background-color:#292820}}
-
+/* B glass. The sky canvas refracts the background, keeping type sharp. */
+.collections-view .masthead .brand{animation:none;text-shadow:0 1px 5px #0008}
+.collections-view .page-enter{animation-name:sky-arrive}
+@keyframes sky-arrive{from{opacity:.72}to{opacity:1}}
+.collection-search,.collection-card,.collections-view #calendar-button {
+  --silver:222 237 255;--tint:22 26 32;
+  --density:.0504;
+  --lit:.0294;--spec:.0202;--inset:.13;
+  color:white;
+  border:0;
+  background:
+    radial-gradient(ellipse 120px 95px at var(--px,var(--reflection-x,24%)) var(--py,var(--reflection-y,0%)),rgb(var(--silver) / var(--lit)),transparent 82%),
+    linear-gradient(152deg,rgb(var(--silver) / var(--spec)),transparent 46%,rgb(var(--silver) / .004) 76%,rgb(var(--silver) / var(--spec))),
+    rgb(var(--tint) / var(--density));
+  box-shadow:0 5px 14px #0005,0 2px 4px #0003,inset 0 1px 2px #ffffff18,
+    inset 0 -2px 4px rgb(var(--silver) / var(--inset)),inset 0 0 1px 1px #ffffff13;
+}
+.collection-card{--inset:.105}
+.collections-view #calendar-button{--density:.15;--lit:.088;--spec:.06}
+.collection-search::after,.collection-card::after,.collections-view #calendar-button::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  border-radius:inherit;padding:1px;
+  background:linear-gradient(135deg,rgb(var(--silver) / .64),rgb(var(--silver) / .095) 24%,rgb(var(--silver) / .06) 63%,rgb(var(--silver) / .64) 94%,#ffffff1a);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;opacity:1;
+}
+.collection-card:active,.collections-view #calendar-button:active{--lit:.33;transform:scale(.97)}
+@media(prefers-reduced-motion:reduce){
+  .collection-card:active,.collections-view #calendar-button:active{transform:none}
+}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){
+  .collection-search,.collection-card,.collections-view #calendar-button{background:#15171d;box-shadow:inset 0 0 0 1.5px #afb2b8}
+}
 .collection-card>h2,.collection-card>.collection-updated{position:relative;z-index:1}
 
 /* The destination is inside the expanding tile from the first frame. */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 const read=name=>readFile(new URL(name,import.meta.url),'utf8');
-const [original,review,optics]=await Promise.all(['../app/scene.js','skies.js','glass.js'].map(read));
+const [production,original,review,optics]=await Promise.all(['../app/nebula.js','../app/scene.js','skies.js','glass.js'].map(read));
 
 function flight(scene,w=390,h=844,dpr=3){
   const clock=new Map(),events={},points=[],layers=[];
@@ -39,8 +39,8 @@ function flight(scene,w=390,h=844,dpr=3){
       observe(_,options){if(options.attributeFilter?.includes('open'))openChanged=this.fn}
     },setTimeout:wait,clearTimeout:clear,
     requestAnimationFrame:fn=>wait(fn,1000/120),cancelAnimationFrame:clear});
-  if(scene!==null)vm.runInContext(optics,env);
-  vm.runInContext(scene===null?original:review,env);
+  if(scene!==null)vm.runInContext(scene==='home'?production:optics,env);
+  vm.runInContext(scene===null||scene==='home'?original:review,env);
   return {points,layers,stats:()=>env.window.ScenePerformance.snapshot(),pending:()=>clock.size,
     select:(scene,skip=false)=>events.message({source:host,data:{channel:'inspiration-review',scene,skip}}),
     dialog(open){modal=open?{}:null;openChanged()},
@@ -68,6 +68,19 @@ test('The original stars keep their projected position, size and brightness as t
     assert.equal(demo.pending(),1);
   }
   demo.hide();assert.equal(demo.pending(),0);
+});
+
+test('The shipped homepage follows the selected nebula flight on the original star clock',()=>{
+  const home=flight('home'),demo=flight(1);
+  for(let i=0;i<12;i++){
+    home.advance(100);demo.advance(100);
+    assert.ok(home.stats().nebula && home.layers.length);
+    assert.deepEqual(home.layers,demo.layers);
+    assert.deepEqual(home.points,demo.points);
+    assert.equal(home.pending(),1);
+  }
+  assert.equal(home.stats().builds,1);
+  home.hide();assert.equal(home.pending(),0);
 });
 
 test('Clouds diverge from the stellar vanishing point at different rates, without a moving screen offset',()=>{
@@ -100,8 +113,8 @@ test('Switching encounters keeps the clock and atlas. Static light needs no text
 });
 
 test('Phone backing stores, one live readback, lens maps and bake scratch fit the former sky pixel budget',()=>{
-  for(const [w,h] of [[320,568],[360,740],[390,844],[430,932],[844,390]]){
-    const d=flight(2,w,h);
+  for(const scene of [2,'home'])for(const [w,h] of [[320,568],[360,740],[390,844],[430,932],[844,390]]){
+    const d=flight(scene,w,h);
     const s=d.stats();
     const bytes=4*(s.backingPixels+s.lightPixels)+s.stripBytes+s.mapBytes+6144*4;
     assert.ok(s.lightPixels>0);
