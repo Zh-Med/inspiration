@@ -130,14 +130,42 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 .calendar-shortcut svg{width:23px;height:23px;stroke-width:1.65;filter:drop-shadow(0 1px 2px #0006)}
 .calendar-shortcut:active{transform:scale(.91, .95)}
 .calendar-shortcut:focus-visible{outline:2px solid #eef6ff;outline-offset:4px}
-.news-calendar{
- position:fixed;inset:auto max(20px,env(safe-area-inset-right)) calc(86px + env(safe-area-inset-bottom)) auto;
- margin:0;width:min(284px,calc(100vw - 24px));max-height:calc(100dvh - 110px - env(safe-area-inset-bottom));
- overflow:auto;padding:10px;border-radius:24px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9ea9b744 transparent;
- transform-origin:calc(100% - 25px) calc(100% + 35px);
+/* Smoke glass A. A solid center keeps the underlying text out of both panels. */
+.news-calendar,.clip-dialog {
+  --edge:linear-gradient(137deg,#cad0dc 0%,#535861 20%,#33363b 47%,#50545b 77%,#818891 95%,#2f3034);
+  --shine:radial-gradient(ellipse 75% 50% at 4% -15%,#cadfff36,transparent 88%),
+    radial-gradient(ellipse 54% 35% at 100% 105%,#aabce81a,transparent),
+    linear-gradient(144deg,transparent 5%,#cdddf006 21%,transparent 22%);
+  --base:#191b20;
+  --ink:#fcfcfd;
+  --quiet:#c1c4cd;
+  --tone:#ffdda6;
+  --rule:#ffffff24;
+  --base-btn:#f6d59e;
+  color:var(--ink);
+  border:1px solid transparent;border-radius:30px;
+  background:var(--shine) padding-box,linear-gradient(var(--base),var(--base)) padding-box,var(--edge) border-box;
+  box-shadow:0 18px 42px #0009,inset 0 1px 1px #ffffff17,inset 0 -2px 6px #ffffff08;
 }
-.calendar-shortcut,.news-calendar{color:#f7f9fc;background:#1b1e22;border:1px solid #363b41}
-.calendar-shortcut{background:#282d33}
+.news-calendar::backdrop,.clip-dialog::backdrop {background:#030508a6;backdrop-filter:none;-webkit-backdrop-filter:none}
+.news-calendar .calendar-heading button::before,.clip-dialog .clip-x::before {
+  content:"";position:absolute;inset:6px;border-radius:50%;z-index:-1;
+  background:#ffffff10;box-shadow:inset 0 1px 0 #ffffff1e;
+}
+.news-calendar td[aria-selected=true] .calendar-day::before,.clip-dialog button.clip-primary {
+  color:#251b0e;
+  background:linear-gradient(161deg,#ffffff45,transparent 65%),var(--base-btn);
+  box-shadow:0 2px 4px #0002,inset 0 1px 1px #ffffff85,inset 0 -1px 2px #28120535;
+}
+.news-calendar{
+ position:fixed;inset:auto max(12px,env(safe-area-inset-right)) calc(86px + env(safe-area-inset-bottom)) auto;
+ margin:0;width:min(430px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+ max-height:calc(100dvh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ overflow:auto;padding:12px 16px 10px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9ea9b744 transparent;
+ transform-origin:calc(100% - 33px) calc(100% + 35px);
+ --grid-height:264px;--day-diameter:38px;
+}
+.calendar-shortcut{color:#f7f9fc;background:#282d33;border:1px solid #363b41}
 .calendar-shortcut:hover,.calendar-shortcut[aria-expanded=true]{background:#383e45;text-decoration:none}
 .news-calendar[hidden]{display:none}
 @keyframes popover-open-in{from{opacity:0;transform:translateY(9px) scale(.94,.91)}to{opacity:1;transform:none}}
@@ -151,20 +179,56 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 .calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:40px}
 .calendar-heading h2{font-size:15px;font-weight:550;letter-spacing:-.3px;white-space:nowrap}
 .calendar-heading button{display:grid;place-items:center;min-width:40px;min-height:40px;border-radius:10px;color:#edf2f8}
-.calendar-heading button:hover,.calendar-footer button:hover{background:#e5f2ff19}
 .calendar-heading svg{width:20px;height:20px}
-.news-calendar table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:4px}
-.news-calendar th{height:28px;padding:0;color:#d0d8e3;font-size:.75rem;font-weight:500}
-.news-calendar td{height:36px;padding:0;text-align:center}
-.calendar-day{position:relative;display:block;width:100%;height:36px;padding:0;border-radius:9px;font-family:inherit;font-size:16px;font-variant-numeric:tabular-nums;line-height:1;color:#f2f6fb}
-.calendar-day:hover{background:#dae8f523}
-.calendar-day.is-today{box-shadow:inset 0 0 0 1px #dee9f599}
-.news-calendar td[aria-selected=true] .calendar-day{background:#ecf1f8;color:#181b21;font-weight:600}
-.calendar-day.has-news::after{content:'';position:absolute;bottom:5px;left:calc(50% - 1.5px);width:3px;height:3px;border-radius:50%;background:currentColor}
-.calendar-footer{display:flex;align-items:center;justify-content:space-between;min-height:40px;margin-top:4px;border-top:1px solid #e0eaf826;color:#d0d8e3;font-size:11px}
-.calendar-footer>span{display:flex;align-items:center;gap:6px;padding-left:8px}
-.calendar-footer i{width:3px;height:3px;border-radius:50%;background:#d9e4f2}
-.calendar-footer button{min-height:40px;min-width:60px;border-radius:10px;font-size:12px;color:#edf3fa}
+:not(.news-calendar)>.calendar-heading button:hover{background:#e5f2ff19}
+.news-calendar .calendar-heading button {
+ position:relative;isolation:isolate;min-width:44px;min-height:44px;
+ border-radius:50%;padding:0;color:var(--ink);
+}
+.news-calendar .calendar-heading h2 {font-size:17px;line-height:1.25;font-weight:600;letter-spacing:-.35px}
+.news-calendar .calendar-heading svg {width:19px;height:19px;stroke-width:2}
+.news-calendar .calendar-heading button:hover::before {background:#ffffff21}
+.news-calendar table{width:100%;table-layout:fixed;border-collapse:collapse;margin:6px 0}
+.news-calendar th{height:30px;padding:0;color:var(--quiet);font-size:13px;font-weight:500}
+.news-calendar tbody{--weeks:6}
+.news-calendar td{height:calc(var(--grid-height) / var(--weeks));padding:0;text-align:center}
+/* Keep the month arrows still as the number of weeks changes. */
+@supports selector(:has(*)) {
+ .news-calendar tbody tr:not(:has(.calendar-day)) {display:none}
+ .news-calendar tbody:not(:has(tr:nth-child(6) .calendar-day)) {--weeks:5}
+ .news-calendar tbody:not(:has(tr:nth-child(5) .calendar-day)) {--weeks:4}
+}
+.calendar-day {
+ position:relative;isolation:isolate;display:grid;place-items:center;width:100%;
+ height:calc(var(--grid-height) / var(--weeks));padding:0;border-radius:50%;font-family:inherit;
+ font-size:16px;font-variant-numeric:tabular-nums;line-height:1;color:var(--ink);touch-action:manipulation;
+}
+.calendar-day::before {
+ content:"";position:absolute;z-index:-1;inset:0;margin:auto;
+ width:min(100%,var(--day-diameter));aspect-ratio:1;border-radius:50%;
+}
+.calendar-day:hover::before {background:#ffffff12}
+.calendar-day.is-today::before {box-shadow:inset 0 0 0 1px var(--tone)}
+.news-calendar td[aria-selected=true] .calendar-day{color:#251b0e;font-weight:600}
+.calendar-day.has-news::after {
+ content:"";position:absolute;top:calc(50% + 11px);left:calc(50% - 1.75px);
+ width:3.5px;height:3.5px;border-radius:50%;background:var(--tone);
+}
+.news-calendar td[aria-selected=true] .has-news::after {background:currentColor}
+.news-calendar button:focus-visible {outline:2px solid var(--tone);outline-offset:-1px}
+.news-calendar .calendar-day:focus-visible {outline:none}
+.news-calendar .calendar-day:focus-visible::before {outline:1.5px solid var(--tone);outline-offset:2px}
+.calendar-footer {
+ display:flex;align-items:center;justify-content:space-between;min-height:44px;padding-top:7px;
+ border-top:1px solid var(--rule);color:var(--quiet);font-size:13px;
+}
+.calendar-footer>span{display:flex;align-items:center;gap:7px;padding-left:10px}
+.calendar-footer i{width:4px;height:4px;border-radius:50%;background:var(--tone)}
+.calendar-footer button{
+ min-height:44px;min-width:82px;border-radius:99px;font-size:14px;font-weight:550;
+ color:var(--tone);background:#ffffff0b;box-shadow:inset 0 0 0 1px #ffffff17;
+}
+.calendar-footer button:hover{background:#ffffff18}
 .news-date-label{position:absolute;right:0;top:-55px;color:#c7b99d;font:14px/1.6 Georgia,'Times New Roman',serif;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .news-empty{padding:95px 16px 40px;text-align:center;color:#d9cbae}
 .news-empty h1{font-size:27px;font-weight:550;margin:0 0 7px}
@@ -172,7 +236,23 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 .news-empty p{margin:26px 0 16px;font-size:14px;color:#bdb4a2}
 .news-empty button{min-height:44px;padding:8px 16px;border:1px solid #cdbb9345;border-radius:10px;font-size:13px}
 @media(max-width:540px){.news-date-label{top:-50px}}
-@media(max-width:360px){.news-calendar{right:8px;width:calc(100vw - 16px);padding:8px 4px}.calendar-heading,.calendar-footer{margin-inline:2px}}
+@media(max-width:374px){
+ .news-calendar{padding-inline:7px;--day-diameter:35px}
+ .news-calendar .calendar-footer{margin-inline:6px}
+}
+@media(max-height:520px){
+ .news-calendar{--grid-height:206px;--day-diameter:32px;padding-block:6px}
+ .news-calendar table{margin:0}
+ .news-calendar th{height:24px}
+ .news-calendar .calendar-footer{padding-top:4px}
+}
+@media(max-height:520px) and (min-width:540px){
+ .news-calendar{
+  right:calc(62px + max(20px,env(safe-area-inset-right)));bottom:max(10px,env(safe-area-inset-bottom));
+  max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  transform-origin:calc(100% + 35px) calc(100% - 35px);
+ }
+}
 @media(prefers-reduced-motion:reduce){.masthead .brand{animation:none}}
 
 /* Match each folder's surface to its paper shelf in either direction. */
@@ -313,7 +393,13 @@ body.deck-view,body.collections-view{position:fixed;inset:0;width:100%;height:10
 #reading-result details{margin-top:4px}
 #reading-result summary{padding:10px 0;font-size:.8rem;color:#cbd6e0;cursor:pointer}
 #reading-result details p{font-size:.9rem}
-@media(prefers-contrast:more){.calendar-shortcut,.news-calendar{border-color:#a8afb8}}
+@media(prefers-contrast:more){.calendar-shortcut{border-color:#a8afb8}}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){
+ .news-calendar,.clip-dialog[data-sheet]{
+  --shine:linear-gradient(transparent,transparent);--base:#121315;--edge:linear-gradient(#d8d8d8,#d8d8d8);
+  --quiet:#e1e1e1;--rule:#777;
+ }
+}
 @media(prefers-reduced-motion:reduce){.calendar-shortcut:active{transform:none}}
 .news-article .news-summary p+p,.news-article .news-summary .source-links{margin-top:1.1em}
 .news-article .source-links a{text-decoration:underline;text-underline-offset:4px}

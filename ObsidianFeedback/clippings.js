@@ -4,7 +4,9 @@
   const calendar = document.querySelector('#calendar-button');
   const params = new URLSearchParams(location.search);
   const notes = new Map();
-  const sheet = ['a','b','c'].includes(params.get('sheet')) ? params.get('sheet') : 'a';
+  // A is the reading default. B and C are confined to the archived comparison.
+  const archive=params.get('compare')==='1';
+  const sheet=archive&&['b','c'].includes(params.get('sheet'))?params.get('sheet'):'a';
   let example = ['empty','saved','long'].includes(params.get('sample')) ? params.get('sample') : null;
   const shapes = {
     markdown:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8m-8 4h6"/>',
@@ -71,13 +73,20 @@
     const panel = make('div','clip-panel glass mode-b');
     const dialog = make('dialog','clip-dialog');
     dialog.dataset.sheet=sheet;
-    function setSheet(value) {
-      if(['a','b','c'].includes(value))dialog.dataset.sheet=value;
+    function previewPanel(id) {
+      if(id==='calendar'){
+        if(dialog.open)dialog.close();
+        if(!NewsCalendar.isOpen())calendar.click();
+        return;
+      }
+      if(id!=='a'&&!(archive&&['b','c'].includes(id)))return;
+      NewsCalendar.close();
+      dialog.dataset.sheet=id;
+      if(!dialog.open)showNote();
     }
     listen(window,'message',e=>{
       if(parent===window||e.source!==parent||e.data?.channel!=='clippings-review')return;
-      setSheet(e.data.sheet);
-      if(!dialog.open)showNote();
+      previewPanel(e.data.sheet);
     });
     listen(dialog,'click',e=>{
       if(e.target!==dialog)return;
@@ -205,7 +214,6 @@
       const close=button('Close','clip-x',()=>dialog.close(),'close');
       const heading=make('h2','',label);
       heading.tabIndex=-1;
-      heading.autofocus=true;
       head.append(icon,heading,close);
       dialog.setAttribute('aria-label',label);
       return head;
@@ -257,7 +265,7 @@
       }));
       dialog.append(make('small','preview-only','Preview only · No vault writes'));
       if (!dialog.open) dialog.showModal();
-      else dialog.querySelector('h2').focus({preventScroll:true});
+      dialog.querySelector('h2').focus({preventScroll:true});
       dialog.scrollTop=0;
     }
     function paste() {
@@ -367,7 +375,7 @@
         refresh();
       }
       example=null;
-      showNote();
+      previewPanel(params.get('panel')==='calendar'?'calendar':sheet);
     }
   }
   new MutationObserver(mount).observe(main,{childList:true});

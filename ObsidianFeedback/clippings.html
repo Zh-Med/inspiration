@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d0e10">
-<title>Inspiration · 收藏框对照</title>
+<title>Inspiration · 收藏和日历</title>
 <style>
 :root{color-scheme:dark;font:15px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#0d0e10;color:#f4f1ea;--scale:1}
 *{box-sizing:border-box}
 body{margin:0}
-main{max-width:1280px;margin:auto;padding:12px 24px 20px}
+main{max-width:868px;margin:auto;padding:12px 24px 20px}
+main.archive{max-width:1280px}
 header,nav,section,article header{display:flex;align-items:center;justify-content:space-between}
 h1{margin:0;font-size:21px;font-weight:580;letter-spacing:-.6px}
 h1 span{font-size:15px;margin-left:12px;color:#b6b6bb;font-weight:470;letter-spacing:0}
@@ -55,24 +56,33 @@ iframe{display:block;width:390px;height:844px;border:none;transform:scale(var(--
 <body>
 <main>
 <header>
-<h1>Inspiration<span>收藏框对照</span></h1>
+<h1>Inspiration<span>烟灰玻璃</span></h1>
 <nav id="samples" aria-label="收藏状态">
   <button data-state="empty">空收藏</button><button data-state="saved">已摘两段</button><button data-state="long">长标题</button>
 </nav>
 <a id="open" target="_blank" rel="noopener">单独打开 ↗</a>
 </header>
-<nav id="variants" aria-label="收藏框样式"></nav>
+<nav id="variants" aria-label="查看面板"></nav>
 <section aria-label="阅读界面"></section>
 </main>
 <script>
 (() => {
   const $=s=>document.querySelector(s);
-  const variants={a:'烟灰玻璃',b:'极光磨砂',c:'暖色书页'};
   const query=new URLSearchParams(location.search);
+  const archive=query.get('compare')==='1';
+  const variants=archive?{a:'烟灰玻璃',b:'极光磨砂',c:'暖色书页'}:{a:'收藏夹',calendar:'日历'};
+  function label(id,name){return archive?'<b>'+id.toUpperCase()+'</b>'+name:name}
+  if(archive){
+    $('main').classList.add('archive');
+    $('h1 span').textContent='收藏框对照';
+  }
   let active=Object.hasOwn(variants,query.get('sheet'))?query.get('sheet'):'a';
   let sample=['empty','saved','long'].includes(query.get('sample'))?query.get('sample'):'empty';
   const compact=matchMedia('(max-width:959px)');
-  const path=id=>'reader.html?scene=2&sheet='+id+'&sample='+sample+'#story/'+(sample==='long'?'blog-long':'blog-7a29b3c1d46688b421747efa');
+  function path(id){
+    const source=archive?'&compare=1&sheet='+id:id==='calendar'?'&panel=calendar':'';
+    return 'reader.html?scene=2'+source+'&sample='+sample+'#story/'+(sample==='long'?'blog-long':'blog-7a29b3c1d46688b421747efa');
+  }
   function mark(){
     for(const el of $('#samples').children)el.setAttribute('aria-pressed',String(el.dataset.state===sample));
     for(const el of $('#variants').children)el.setAttribute('aria-pressed',String(el.dataset.sheet===active));
@@ -83,7 +93,7 @@ iframe{display:block;width:390px;height:844px;border:none;transform:scale(var(--
     history.replaceState(null,'',next);
   }
   function size(){
-    const scale=Math.max(.56,Math.min(1,(innerWidth-108)/1170,(innerHeight-140)/844));
+    const scale=Math.max(.56,Math.min(1,(innerWidth-108)/(390*Object.keys(variants).length),(innerHeight-140)/844));
     document.documentElement.style.setProperty('--scale',scale);
   }
   function render(){
@@ -92,7 +102,7 @@ iframe{display:block;width:390px;height:844px;border:none;transform:scale(var(--
       if(compact.matches&&id!==active)continue;
       const card=document.createElement('article');
       card.dataset.sheet=id;
-      card.innerHTML='<header><h2><b>'+id.toUpperCase()+'</b>'+name+'</h2><a target="_blank" rel="noopener">单独打开 ↗</a></header><div class="viewer"><iframe title="'+name+'" allow="clipboard-write"></iframe></div>';
+      card.innerHTML='<header><h2>'+label(id,name)+'</h2><a target="_blank" rel="noopener">单独打开 ↗</a></header><div class="viewer"><iframe title="'+name+'" allow="clipboard-write"></iframe></div>';
       card.querySelector('a').href=card.querySelector('iframe').src=path(id);
       frames.append(card);
     }
@@ -102,7 +112,7 @@ iframe{display:block;width:390px;height:844px;border:none;transform:scale(var(--
   for(const [id,name] of Object.entries(variants)){
     const button=document.createElement('button');
     button.dataset.sheet=id;
-    button.innerHTML='<b>'+id.toUpperCase()+'</b>'+name;
+    button.innerHTML=label(id,name);
     button.onclick=()=>{
       active=id;
       const frame=$('iframe');

@@ -20,11 +20,6 @@ html:has(.has-feedback) { scroll-padding-bottom: calc(102px + env(safe-area-inse
   box-shadow: none;
 }
 .has-feedback #toast { z-index: 62; bottom: var(--dock-clearance) }
-#news-calendar {
-  color: #fafafa;
-  background: rgb(18 18 18 / 97%);
-  border-color: #393939;
-}
 .feedback {
   pointer-events: none;
   position: fixed;
@@ -86,7 +81,7 @@ html:not([data-glass="original"]) #calendar-button[aria-expanded=true],
   outline-offset: 3px;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .feedback .vote-actions, .feedback [data-kind=save], html:not([data-glass="original"]) #calendar-button, .has-feedback #news-calendar {
+  .feedback .vote-actions, .feedback [data-kind=save], html:not([data-glass="original"]) #calendar-button {
     background: #161616;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -105,13 +100,12 @@ html:not([data-glass="original"]) #calendar-button[aria-expanded=true],
 .clip-panel[hidden],.news-article [hidden] {display:none}
 .clip-panel,.clip-dialog {
   --warm:#ffdda3;
-  --quiet:#cac6c0;
-  color:#fffdf8;
   font:15px/1.45 -apple-system,BlinkMacSystemFont,sans-serif;
   overflow-wrap:anywhere;
   color-scheme:dark;
 }
 .clip-panel {
+  --quiet:#cac6c0;color:#fffdf8;
   display:flex;align-items:center;gap:8px;position:fixed;z-index:61;
   bottom:var(--dock-clearance);
   border-radius:30px;
