@@ -46,6 +46,15 @@ test('restored News shelf applies fresh content, while unchanged historical shel
  h.c.location.hash='#news/2026-11-16';h.c.shelfDate='2026-11-16';h.send();assert.equal(h.rendered(),1);
  h.c.$=selector=>selector==='.article'?{}:null;h.send('resume','newer');assert.equal(h.rendered(),1);assert.equal(h.c.pendingContent.updatedAt,'newer');
 });
+test('an unchanged full response can restore a detail absent from the reduced cache',()=>{
+ const h=shelfHarness();
+ h.c.location.hash='#story/sample-med';
+ h.send('resume','old');
+ assert.equal(h.rendered(),1);
+ h.c.$=selector=>selector==='.article'?{}:null;
+ h.send('resume','old');
+ assert.equal(h.rendered(),1,'an open article and its selection stay in place');
+});
 test('resume waits for gestures and transitions to finish, then applies without requiring navigation',()=>{
  const h=shelfHarness();h.c.deckDrag={};h.send();assert.equal(h.rendered(),0);assert.equal(h.timers.size,1);
  h.c.deckDrag=null;h.c.routeTransition={};h.flush();assert.equal(h.rendered(),0);

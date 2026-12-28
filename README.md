@@ -14,6 +14,10 @@
 
 GitHub Pages 提供阅读与主屏幕安装。应用支持有限的离线阅读，收藏保存在当前设备。系统 Web Push 尚未实现。
 
+本地 v83 的五栏阅读页共用底栏。点赞或踩后可改选，再点同一项可撤销。选中文字后点左下书签保存摘录。没有选文时，点书签可保存链接（Save link）、粘贴原站摘录（Paste from original）或查看全部收藏（All bookmarks）。
+
+在全部收藏中打开 Preferences → Export bookmarks 可导出收藏和摘录。赞踩仅保存在本机，不参与推荐。Obsidian 交接与跨设备同步尚未启用。
+
 ## 实际运行演示
 
 ![Inspiration 从总览进入 TLDR 书架，拖动纸页并打开文章](docs/demo.gif)

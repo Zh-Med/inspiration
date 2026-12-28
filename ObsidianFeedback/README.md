@@ -1,6 +1,8 @@
 # Inspiration 的收藏与推荐反馈
 
-2026-12-26 · **收藏决定以后回看什么，赞和踩决定以后多看或少看什么。** 三种操作可以独立使用。
+2026-12-28 · 五栏正式阅读页已在本地接入收藏、摘录和赞踩。收藏与评价相互独立。刷新或清阅读缓存后均保留。通过 All bookmarks → Preferences → Export bookmarks 可导出当前收藏和摘录。赞踩仅保存在本机，尚未用于推荐。Obsidian 交接和 iCloud 同步仍在规划中。
+
+下列预览使用合成数据，刷新后清空。正式阅读页从 [app/reading-feedback.js](../app/reading-feedback.js) 加载控件。
 
 [收藏夹与日历](clippings.html) · [试用 B 版摘录](preview.html) · [首页玻璃与六种星空效果](home.html) · [从书架打开](reader.html) · [原站和 Safari](SAFARI.md) · [收藏笔记样例](Bookmark.example.md) · [笔记和 iCloud 读写方案](VAULT.md) · [双周偏好分析](REVIEW.md) · [目录清单](layout.json)
 
@@ -30,7 +32,7 @@
 
 2026-12-26 核对 [Apple 的 Liquid Glass 讲解](https://developer.apple.com/videos/play/wwdc2025/219/)、[SwiftUI 自定义控件示例](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views)和 [Landmarks](https://developer.apple.com/documentation/swiftui/landmarks-building-an-app-with-liquid-glass)。原生示例使用 glassEffect、interactive 和 GlassEffectContainer。另查看了 [gentpan 的 WebGL 实现](https://github.com/gentpan/liquidglass/blob/main/lib/glass-webgl.js)如何分别提供画面和位移。演示自行实现 [Canvas 取样](glass.js)和 [CSS 材质](glass.css)，不依赖第三方脚本。首页 B 按圆角矩形边缘法线偏移星空采样点，文字和图标保持清晰。阅读浮层仅用 CSS 模拟，不能保证与系统渲染一致。
 
-## 阅读时怎么用
+## 后续计划 · 笔记与推荐
 
 例如，一篇模型排行榜分析中有一句话解释了测试的局限。你可以把这句话收藏起来，同时点踩，减少以后只列排名的快讯。摘录仍能在收藏中找到。如果另一篇详细展示复现实验的文章很合口味，只点赞就够了，收藏列表不会多出一条。
 
@@ -51,19 +53,17 @@
 
 | 顺序 | 要完成的事 | 通过条件 |
 | --- | --- | --- |
-| 0 · 本轮 | 发布仓库内的星空与阅读页预览、空目录、读写清单和合成笔记 | 样板不含真实记录。无任务、无真实库绑定 |
-| 1 · 下一步 | 核对 B 版摘录、换票和跨应用切换体验。并行核对 iPhone 现有库 | 六种收藏与评价组合都能解释，外站选区有可行路径。确认后才建或复用唯一 iCloud 库，双端往返验证 |
-| 2 · 本机与临时库 | 五栏共用按钮、本机持久化、导出与交接、补入旧收藏 | 断网重开、存储失败、摘要缺失、长文、重试、对账和手写保护通过。清阅读缓存保留反馈 |
+| 0 · 本地实现 | 五栏共用按钮、本机保存、改票、撤销和收藏导出 | 合成样本验证刷新保留、离线回读、存储失败、旧收藏与缺失 ID。清阅读缓存保留反馈 |
+| 1 · 计划 | 核对 iPhone 现有库与跨应用切换体验 | 确认后才建或复用唯一 iCloud 库，用合成笔记验证双向同步 |
+| 2 · 临时库 | 验证新收藏交接和旧收藏补入 | 摘要缺失、长文、失败重试、对账、去重和手写保护通过 |
 | 3 · 真机 | iPhone 14／iOS 18.7.8 从主屏幕操作，Mac 核对 | Wi-Fi、蜂窝、断网恢复、外链返回、长标题、大字和 VoiceOver 可用。分别核对本机、唤起、写入和同步 |
 | 4 · 偏好分析 | 用合成样本验证双周统计。积累真实反馈并明确分析范围后再启用 | 无票不变，撤销生效，同篇不重复计票。每条建议有依据、试行范围和撤回办法 |
 
 ## 开发接入点
 
-2026-12-25 核对。下列路径以仓库根目录为准。
-
-- `app/app.js` 的 `detail` 仅在 Bloggers、Skills 详情渲染书签。News 和 Medicine 走 `readingPage`，TLDR 有单独分支。`row`、`toolRow` 的既有书签与详情共用状态。按钮处理需以点击时显示的版本为准，防止后台刷新换文。
-- `app/content.js` 的 `remember` 从最新快照找条目。当前收藏 ID 和内容分开写，导出会跳过找不到的 ID。新方案用明确字段保留当时内容、选段与交接状态，写入失败时不提示成功。
-- `app/summary-client.js` 的 `cached` 按栏目校验可用摘要。书签和反馈都需复用它，防止导读或来源简介被当成 AI 摘要。
+- `app/app.js` 将当前显示的文章交给 `app/reading-feedback.js`，列表和阅读页共用收藏状态。切换文章时撤下上一页的控件和待存选区。
+- `app/content.js` 按文章 ID 保存收藏快照、摘录和投票历史。首次成功修改时迁移旧收藏。导出 v2 列出总数和缺失 ID，不带投票。取消收藏保留摘录，重新收藏后可找回。
+- `app/summary-client.js` 的 `cached` 按栏目校验可用摘要。收藏快照排除博客全文，导读与 AI 摘要分开保存。
 
 ## 仓库边界
 

@@ -37,7 +37,7 @@ async function includePublished(items,read){
  return failed;
 }
 // Explicit asset list: never recursively copy the workspace or runtime data.
-export const assets=['index.html','style.css','app.js','provider-settings.js','summary-client.js','content.js','runtime-config.js','news-dates.js','calendar.js','collection-motion.js','sky-gpu.js','nebula.js','scene.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','paper-gold.webp','paper-blank-1.webp','paper-blank-2.webp','paper-blank-3.webp','paper-blank-4.webp','paper-blank-5.webp','paper-breath.webp','sw.js'];
+export const assets=['index.html','style.css','reading-feedback.css','reading-feedback.js','app.js','provider-settings.js','summary-client.js','content.js','runtime-config.js','news-dates.js','calendar.js','collection-motion.js','sky-gpu.js','nebula.js','scene.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','paper-gold.webp','paper-blank-1.webp','paper-blank-2.webp','paper-blank-3.webp','paper-blank-4.webp','paper-blank-5.webp','paper-breath.webp','sw.js'];
 export async function buildPages({dir=dataDir,out=resolve('dist'),publicBuild=false,readSummary=null}={}){
  const state=await readState(dir),view=contentView(state);
  if(publicBuild)view.bloggers=bloggerLinks(view.bloggers);
