@@ -264,6 +264,13 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 /* Quiet depth behind the overview; shelves retain their black stage. */
 #night-sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;background:#030405}
 #night-sky[hidden]{display:none}
+/* A short iOS web view starts below the clock. Blend only that seam.
+   Leave the full-height sky completely clear, including the safe area. */
+html.sky-below-bar,html.sky-below-bar body.collections-view{background:#141b25}
+.sky-below-bar .collections-view::after{
+ content:"";position:fixed;inset:0 0 auto;height:24px;z-index:1;pointer-events:none;
+ background:linear-gradient(#141b25,rgba(20,27,37,.68) 28%,rgba(20,27,37,.16) 72%,transparent)
+}
 .app{position:relative;z-index:1}
 /* B glass. The sky canvas refracts the background, keeping type sharp. */
 .collections-view .masthead .brand{animation:none;text-shadow:0 1px 5px #0008}

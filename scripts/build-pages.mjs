@@ -57,9 +57,17 @@ export async function buildPages({dir=dataDir,out=resolve('dist'),publicBuild=fa
  for(const e of view.bloggers?.items||[])await json('items/'+e.id,e);
  for(const e of view.stories)await json('items/'+e.id,e);
  for(const t of view.tools)await json('items/'+t.id,publicTool(t));
+ // Optional iPhone install test. Use the same app, with just Apple's launch
+ // metadata, to isolate the manifest and opaque theme from status-bar handling.
+ const shell=await readFile(join(root,'index.html'),'utf8');
+ const appleShell=shell.replace(/<meta name="(?:mobile-web-app-capable|theme-color)"[^>]*>|<link rel="manifest"[^>]*>/g,'')
+   .replace('</head>','<script>if(!location.hash)history.replaceState(null,"","#collections")</script></head>');
+ await writeFile(join(root,'ios.html'),appleShell);
  // Shell version follows source bytes; news-only changes do not reinstall the PWA.
- const hash=createHash('sha256');for(const name of assets)hash.update(await readFile(join(root,name)));
- const sw=await readFile(join(root,'sw.js'),'utf8');await writeFile(join(root,'sw.js'),sw.replace(/PREFIX\+'v\d+'/,`PREFIX+'${hash.digest('hex').slice(0,16)}'`));
+ const hash=createHash('sha256');for(const name of [...assets,'ios.html'])hash.update(await readFile(join(root,name)));
+ const sw=await readFile(join(root,'sw.js'),'utf8');
+ await writeFile(join(root,'sw.js'),sw.replace("const FILES=[","const FILES=['ios.html',")
+   .replace(/PREFIX\+'v\d+'/,`PREFIX+'${hash.digest('hex').slice(0,16)}'`));
  await writeFile(join(root,'.nojekyll'),'');
  const tldr=Object.values(view.tldrIssues||{}).at(-1);
  const report={builtAt:new Date().toISOString(),contentUpdatedAt:state.updatedAt,stories:view.stories.length,tools:view.tools.length,bloggerItems:view.bloggers?.items.length||0,tldrDate:tldr?.date??null,tldrStatus:tldr?.status??null,tldrItems:tldr?.items.length??0,issues:Object.keys(view.digests).length,status:view.status,summaryServiceConfigured:true,summaryServiceVerified:false};

@@ -49,11 +49,26 @@ test('static export copies only public assets and records; works under a reposit
   await context.window.Content.ensure('news/2026-11-12');assert.equal(requested,'https://user.github.io/Inspiration/data/digests/2026-11-12.json');
   const sw=await readFile(join(out,'sw.js'),'utf8');assert.ok(sw.includes("relative.startsWith('data/')"));assert.ok(!/PREFIX\+'v\d+'/.test(sw));
   const shell=await readFile(join(out,'index.html'),'utf8');
-  // iOS only draws the sky behind the status bar in a standalone, edge-to-edge web app.
+  // A request for edge-to-edge display does not guarantee the device grants it.
   assert.equal(manifest.display,'standalone');
   assert.match(shell,/<meta name="viewport" content="[^"]*viewport-fit=cover/);
   assert.match(shell,/<meta name="apple-mobile-web-app-capable" content="yes"/);
   assert.match(shell,/<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+  assert.ok(shell.includes('<meta name="theme-color" content="'+manifest.theme_color+'">'));
+  assert.match(shell,/<link rel="manifest" href="manifest.webmanifest">/);
+  const apple=await readFile(join(out,'ios.html'),'utf8');
+  assert.ok(sw.includes("'ios.html'"));
+  assert.doesNotMatch(apple,/rel="manifest"|name="(?:theme-color|mobile-web-app-capable)"/);
+  assert.match(apple,/apple-mobile-web-app-capable" content="yes"/);
+  assert.match(apple,/apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+  assert.match(apple,/viewport-fit=cover/);
+  assert.equal(apple.split('<body>')[1],shell.split('<body>')[1]);
+  const boot=apple.match(/<script>([^<]+)<\/script>/)[1];
+  for(const hash of ['','#story/test']){
+   const location={hash};
+   vm.runInNewContext(boot,{location,history:{replaceState:(_,title,h)=>{location.hash=h}}});
+   assert.equal(location.hash,hash||'#collections');
+  }
   assert.ok(files.includes('sky-gpu.js')&&sw.includes("'sky-gpu.js'")&&shell.includes('src="sky-gpu.js"'));
   assert.ok(files.includes('nebula.js')&&sw.includes("'nebula.js'"));
   assert.match(shell,/<script src="nebula\.js" defer><\/script><script src="scene\.js" defer>/);

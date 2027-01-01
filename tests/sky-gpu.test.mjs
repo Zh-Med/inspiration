@@ -7,7 +7,9 @@ const scripts=await Promise.all(['sky-gpu','nebula','scene'].map(name=>readFile(
 
 // Exercise the actual production render loop with a deterministic refresh
 // clock. The GL recorder checks allocation and submission, not shader output.
-function phone({reduced=false,link=true,width=390,height=844}={}){
+function phone({reduced=false,link=true,width=390,height=844,standalone=false,screenHeight=height,inset=0}={}){
+ const rootClasses=new Set(),theme={content:'#141b25'};
+ const screen={width,height:screenHeight};
  const events={},classes=new Set(['collections-view']),tasks=new Map(),textures=new Map();
  let now=0,id=0,calendar=false,texture,reads=0,batches=0,draws=0,copies=0,uploads=0,timers=0;
  const frames=[],programs=new Set();
@@ -64,19 +66,23 @@ function phone({reduced=false,link=true,width=390,height=844}={}){
  const cols=width<360?3:5,side=(width-44-(cols-1)*6)/cols;
  const cards=Array.from({length:5},(_,i)=>rect(22+i%cols*(side+6),164+Math.floor(i/cols)*(side+6),side,side));
  const document={hidden:false,addEventListener:listen,createElement:makeCanvas,
-   body:{prepend(){},classList:{contains:name=>classes.has(name)}},documentElement:{classList:{add(){},remove(){}}},
-   querySelector:q=>q.includes('collection-search')?(classes.has('collections-view')?input:null):button,
+   body:{prepend(){},classList:{contains:name=>classes.has(name)}},documentElement:{classList:{add(){},remove(){},
+     toggle(name,on){if(on)rootClasses.add(name);else rootClasses.delete(name)}}},
+   querySelector:q=>q==='meta[name="theme-color"]'?theme:q.includes('collection-search')?(classes.has('collections-view')?input:null):button,
    querySelectorAll:()=>classes.has('collections-view')?cards:[]};
- const window={WebGL2RenderingContext:class{},NewsCalendar:{isOpen:()=>calendar}};
+ const window={navigator:{standalone},WebGL2RenderingContext:class{},NewsCalendar:{isOpen:()=>calendar}};
  function schedule(fn){tasks.set(++id,fn);return id}
  const cancel=k=>tasks.delete(k);
- const env=vm.createContext({window,document,innerWidth:width,innerHeight:height,devicePixelRatio:3,
+ const env=vm.createContext({window,document,screen,getComputedStyle:()=>({paddingTop:inset+'px'}),
+   innerWidth:width,innerHeight:height,devicePixelRatio:3,
    performance:{timeOrigin:0,now:()=>now},addEventListener:listen,MutationObserver:class{observe(){}},
    matchMedia:q=>({matches:reduced&&q.includes('reduced-motion'),addEventListener(){}}),
    requestAnimationFrame:schedule,cancelAnimationFrame:cancel,clearTimeout:cancel,
    setTimeout(fn){timers++;return schedule(fn)}});
  for(const s of scripts)vm.runInContext(s,env);
- return {frames,events,
+ return {frames,events,theme,
+  belowBar:()=>rootClasses.has('sky-below-bar'),
+  resume(h,top){env.innerHeight=h;inset=top;events.focus()},
   stats:()=>({...window.ScenePerformance.snapshot(),tasks:tasks.size,reads,quads:draws,batches,copies,uploads,timers,
    allocated:[...textures.values()].reduce((sum,t)=>sum+t.bytes,0)}),
   step(ms){assert.equal(tasks.size,1);const [k,fn]=tasks.entries().next().value;tasks.delete(k);now+=ms;fn(now)},
@@ -99,6 +105,21 @@ test('60/120 Hz clocks submit one star batch per 30 Hz frame with no timers or r
   assert.ok(Math.abs(s.travel-.24)<.00001);
   p.step(83);p.step(1000/60);assert.equal(p.stats().batches,62,'No catch-up burst');
   assert.equal(p.stats().uploads,s.uploads);
+ }
+});
+
+test('iPhone status bar blend is confined to a shortened, zero-inset home viewport',()=>{
+ const p=phone({standalone:true,width:390,height:797,screenHeight:844});
+ assert.equal(p.belowBar(),true);assert.equal(p.stats().stars,283);
+ p.route('deck-view');assert.equal(p.belowBar(),false);assert.equal(p.theme.content,'#050505');
+ p.route('news-reading');assert.equal(p.belowBar(),false);
+ p.route('collections-view');assert.equal(p.belowBar(),true);assert.equal(p.theme.content,'#141b25');
+ p.resume(844,47);assert.equal(p.belowBar(),false);assert.equal(p.stats().stars,299);
+ assert.equal(p.stats().tasks,1);
+ p.resume(797,0);assert.equal(p.belowBar(),true);
+ for(const config of [{standalone:false},{inset:47},{height:844},{height:485},{width:844,height:343,screenHeight:390}]){
+  const other=phone({standalone:true,height:797,screenHeight:844,...config});
+  assert.equal(other.belowBar(),false,JSON.stringify(config));
  }
 });
 

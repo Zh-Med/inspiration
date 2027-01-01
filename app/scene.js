@@ -33,6 +33,18 @@
   nebula?.measure(width,height,panels,stats.pixelRatio,savedPixels,gpu,stars.length);
  }
  const overview=()=>document.body.classList.contains('collections-view');
+ // iOS can reserve the status bar outside the web view even in standalone mode.
+ // Read the actual layout on route/viewport changes, never in the frame loop.
+ function syncStatusBar(){
+  if(!window.navigator?.standalone)return;
+  const gap=screen.height-innerHeight;
+  const short=overview()&&innerHeight>innerWidth&&Math.abs(screen.width-innerWidth)<=1&&
+    gap>=20&&gap<=80&&parseFloat(getComputedStyle(document.querySelector('.masthead')).paddingTop)===0;
+  document.documentElement.classList.toggle('sky-below-bar',short);
+  const theme=document.querySelector('meta[name="theme-color"]');
+  const color=overview()?'#141b25':'#050505';
+  if(theme&&theme.content!==color)theme.content=color;
+ }
  function fitCanvas(){
   const tight=height<540||width<360;
   const ratio=nebula
@@ -156,7 +168,8 @@
   schedule();
  }
  function sync(){
-  if(density!==(devicePixelRatio||1))return resize();
+  if(density!==(devicePixelRatio||1)||width!==innerWidth||height!==innerHeight)return resize();
+  syncStatusBar();
   cancel();last=0;
   canvas.hidden=!skyVisible();canvas.dataset.running='false';
   if(document.hidden||inactive||calendarOpen())return;

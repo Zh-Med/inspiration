@@ -69,6 +69,15 @@ const collections=[
  {id:'bloggers',name:'Bloggers',keywords:'AI Technology Blogs Authors Bloggers Interviews 科技 博主 访谈',items:[]}
 ].map(c=>({...c,updatedAt:null}));
 function collectionCards(){
+ // Local display check for phones without a connected Web Inspector.
+ if(query.trim().toLowerCase()===':sky'){
+  const screenSize=screen.width+' × '+screen.height;
+  const inset=getComputedStyle($('.masthead')).paddingTop;
+  const mode=navigator.standalone||matchMedia('(display-mode: standalone)').matches?'Home Screen':'Browser';
+  const entry=document.querySelector('link[rel="manifest"]')?'Standard':'Apple';
+  const sky=$('#night-sky')?.getBoundingClientRect();
+  return `<div class="collection-empty" role="status">Sky · ${mode} · ${entry}<br>Screen ${screenSize} · Page ${innerWidth} × ${innerHeight}<br>Top inset ${esc(inset)} · Sky ${Math.round(sky?.height||0)} px</div>`;
+ }
  const matches=collections.filter(c=>(c.name+' '+(c.keywords||'')).toLowerCase().includes(query.trim().toLowerCase()));
  return matches.length?matches.map(c=>`<a class="collection-card" href="#${c.id}" style="view-transition-name:shelf-${c.id}"><h2>${esc(c.name)}</h2><div class="collection-updated">${c.updatedAt?`<time datetime="${c.updatedAt}" aria-label="${c.id==='bloggers'?'Latest post':'Updated'} ${new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}).format(new Date(c.updatedAt))}">${new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}).format(new Date(c.updatedAt))}</time>`:'<span class="no-update" aria-label="No updates yet">—</span>'}</div></a>`).join(''):'<p class="collection-empty" role="status">No matching collections</p>';
 }
