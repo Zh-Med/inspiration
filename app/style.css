@@ -279,7 +279,7 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 @media(prefers-reduced-motion:reduce){::view-transition-group(*){animation-duration:0s}}
 
 /* Quiet depth behind the overview; shelves retain their black stage. */
-#night-sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;background:#030405}
+#night-sky{position:fixed;inset:0;width:100%;height:var(--home-sky-height,100%);pointer-events:none;z-index:0;background:#030405}
 #night-sky[hidden]{display:none}
 /* A short iOS web view starts below the clock. Blend only that seam.
    Leave the full-height sky completely clear, including the safe area. */
@@ -426,6 +426,7 @@ html.sky-below-bar,html.sky-below-bar body.collections-view{background:#141b25}
 /* Navigation surfaces do not scroll vertically; detail pages retain native reading scroll. */
 html.navigation-locked{height:100%;overflow:hidden;overscroll-behavior:none}
 body.deck-view,body.collections-view{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+body.collections-view{height:var(--home-sky-height,100%)}
 .deck-view .deck-page{min-height:0}
 .news-calendar,dialog{overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
 

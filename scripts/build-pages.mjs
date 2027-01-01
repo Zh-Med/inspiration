@@ -57,12 +57,14 @@ export async function buildPages({dir=dataDir,out=resolve('dist'),publicBuild=fa
  for(const e of view.bloggers?.items||[])await json('items/'+e.id,e);
  for(const e of view.stories)await json('items/'+e.id,e);
  for(const t of view.tools)await json('items/'+t.id,publicTool(t));
- // Optional iPhone install test. Use the same app, with just Apple's launch
- // metadata, to isolate the manifest and opaque theme from status-bar handling.
+ // Keep the verified iPhone launch document at its installed URL. Other
+ // platforms and existing standalone installs keep the standard manifest.
  const shell=await readFile(join(root,'index.html'),'utf8');
  const appleShell=shell.replace(/<meta name="(?:mobile-web-app-capable|theme-color)"[^>]*>|<link rel="manifest"[^>]*>/g,'')
    .replace('</head>','<script>if(!location.hash)history.replaceState(null,"","#collections")</script></head>');
  await writeFile(join(root,'ios.html'),appleShell);
+ const iphoneEntry='<script>if(/iPhone/i.test(navigator.userAgent)&&!navigator.standalone)location.replace("ios.html"+location.search+location.hash)</script>';
+ await writeFile(join(root,'index.html'),shell.replace('<meta charset="UTF-8">',tag=>tag+iphoneEntry));
  // Shell version follows source bytes; news-only changes do not reinstall the PWA.
  const hash=createHash('sha256');for(const name of [...assets,'ios.html'])hash.update(await readFile(join(root,name)));
  const sw=await readFile(join(root,'sw.js'),'utf8');

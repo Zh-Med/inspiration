@@ -9,6 +9,8 @@ const scripts=await Promise.all(['sky-gpu','nebula','scene'].map(name=>readFile(
 // clock. The GL recorder checks allocation and submission, not shader output.
 function phone({reduced=false,link=true,width=390,height=844,standalone=false,screenHeight=height,inset=0,canvasHeight}={}){
  const rootClasses=new Set(),theme={content:'#141b25'};
+ const css=new Map();
+ const style={getPropertyValue:key=>css.get(key)??'',setProperty:(key,value)=>css.set(key,value)};
  const screen={width,height:screenHeight};
  const metrics={firstChild:{data:'…'}};
  let checking=false;
@@ -56,7 +58,7 @@ function phone({reduced=false,link=true,width=390,height=844,standalone=false,sc
  };
  const listen=(n,fn)=>{events[n]=fn};
  const makeCanvas=()=>({dataset:{},width:0,height:0,addEventListener:listen,setAttribute(){},replaceWith(){},
-  getBoundingClientRect:()=>({height:canvasHeight??env.innerHeight,top:0}),
+  getBoundingClientRect:()=>({height:parseFloat(css.get('--home-sky-height'))||(canvasHeight??env.innerHeight),top:0}),
   getContext(kind,opts){
    if(kind!=='webgl2')return ctx;
    for(const key of ['antialias','depth','stencil','preserveDrawingBuffer'])assert.equal(opts[key],false);
@@ -69,7 +71,7 @@ function phone({reduced=false,link=true,width=390,height=844,standalone=false,sc
  const cols=width<360?3:5,side=(width-44-(cols-1)*6)/cols;
  const cards=Array.from({length:5},(_,i)=>rect(22+i%cols*(side+6),164+Math.floor(i/cols)*(side+6),side,side));
  const document={hidden:false,addEventListener:listen,createElement:makeCanvas,
-   body:{prepend(){},classList:{contains:name=>classes.has(name)}},documentElement:{classList:{add(){},remove(){},
+   body:{style,prepend(){},classList:{contains:name=>classes.has(name)}},documentElement:{classList:{add(){},remove(){},
      toggle(name,on){if(on)rootClasses.add(name);else rootClasses.delete(name)}}},
    querySelector:q=>q==='#sky-metrics'?(checking?metrics:null):q==='meta[name="theme-color"]'?theme:q.includes('collection-search')?(classes.has('collections-view')?input:null):button,
    querySelectorAll:()=>classes.has('collections-view')?cards:[]};
@@ -86,6 +88,7 @@ function phone({reduced=false,link=true,width=390,height=844,standalone=false,sc
    setTimeout(fn){timers++;return schedule(fn)}});
  for(const s of scripts)vm.runInContext(s,env);
  return {frames,events,theme,
+  extended:()=>style.getPropertyValue('--home-sky-height'),
   belowBar:()=>rootClasses.has('sky-below-bar'),
   showCheck(on){checking=on;events.collectionsceneupdate()},
   metrics:()=>metrics.firstChild.data,
@@ -131,6 +134,28 @@ test('iPhone status bar blend is confined to a shortened, zero-inset home viewpo
   const other=phone({standalone:true,height:797,screenHeight:844,...config});
   assert.equal(other.belowBar(),false,JSON.stringify(config));
  }
+});
+
+test('iPhone home extends the renderer and CSS only when the clock overlays a shortened page',()=>{
+ for(const link of [true,false]){
+  const p=phone({standalone:true,link,height:797,screenHeight:844,inset:47});
+  p.showCheck(true);
+  assert.equal(p.extended(),'844px');assert.equal(p.belowBar(),false);
+  assert.match(p.metrics(),/Page 390 × 797\nVisible 797 px · Top inset 47px\nSky 844 px/);
+  assert.equal(p.stats().stars,299);
+  assert.equal(p.stats().backingPixels,phone({link}).stats().backingPixels);
+  p.route('deck-view');assert.equal(p.extended(),'');
+  p.route('news-reading');assert.equal(p.extended(),'');
+  p.route('collections-view');assert.equal(p.extended(),'844px');
+  p.resume(844,47);assert.equal(p.extended(),'');assert.equal(p.stats().stars,299);
+  p.resume(797,0);assert.equal(p.extended(),'');assert.equal(p.belowBar(),true);
+  p.changeInset(47);assert.equal(p.extended(),'844px');assert.equal(p.stats().tasks,1);
+ }
+ for(const other of [{standalone:false},{height:480},{inset:34},{width:844,height:343,screenHeight:390}]){
+  const p=phone({standalone:true,height:797,screenHeight:844,inset:47,...other});
+  assert.equal(p.extended(),'',JSON.stringify(other));
+ }
+ assert.equal(phone({standalone:true,width:393,height:793,screenHeight:852,inset:59}).extended(),'852px');
 });
 
 test('visual viewport changes update only the active sky check',()=>{

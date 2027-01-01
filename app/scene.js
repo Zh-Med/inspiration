@@ -47,19 +47,24 @@
   const value=`Screen ${screen.width} × ${screen.height} · Page ${innerWidth} × ${innerHeight}\nVisible ${visible} px · Top inset ${inset}\nSky ${Math.round(sky.height)} px · Starts at ${Math.round(sky.top)} px`;
   if(text.data!==value)text.data=value;
  }
- // iOS can reserve the status bar outside the web view even in standalone mode.
+ // Two iPhone launches can report the same short innerHeight. Only a positive
+ // matching inset means the sky starts behind the clock and needs more rows.
  function syncStatusBar(){
-  if(overview())updateSkyMetrics();
-  if(!window.navigator?.standalone)return;
+  if(!window.navigator?.standalone)return innerHeight;
   measuredInset=overview()?topInset():null;
-  const gap=screen.height-innerHeight;
+  const gap=screen.height-innerHeight,inset=parseFloat(measuredInset);
   const short=overview()&&innerHeight>innerWidth&&Math.abs(screen.width-innerWidth)<=1&&
-    gap>=20&&gap<=80&&parseFloat(measuredInset)===0&&
-    Math.abs(canvas.getBoundingClientRect().height-innerHeight)<=1;
-  document.documentElement.classList.toggle('sky-below-bar',short);
+    gap>=20&&gap<=80;
+  const extend=short&&Math.abs(gap-inset)<=1;
+  const style=document.body.style;
+  const target=extend?screen.height+'px':'';
+  if(style.getPropertyValue('--home-sky-height')!==target)style.setProperty('--home-sky-height',target);
+  const below=short&&inset===0&&Math.abs(canvas.getBoundingClientRect().height-innerHeight)<=1;
+  document.documentElement.classList.toggle('sky-below-bar',below);
   const theme=document.querySelector('meta[name="theme-color"]');
   const color=overview()?'#141b25':'#050505';
   if(theme&&theme.content!==color)theme.content=color;
+  return extend?screen.height:innerHeight;
  }
  function fitCanvas(){
   const tight=height<540||width<360;
@@ -95,8 +100,8 @@
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
   if(!gpu)ctx.setTransform(dpr,0,0,dpr,0,0);
  }
- function resize(){
-  density=devicePixelRatio||1;width=innerWidth;height=innerHeight;
+ function resize(skyHeight){
+  density=devicePixelRatio||1;width=innerWidth;height=skyHeight;
   seed=7241;
   const focal=Math.max(width,height)*.62;
   stars=Array.from({length:Math.min(650,Math.round(width*height/1100))},()=>{
@@ -104,7 +109,6 @@
    return {x:(random()*width-width*.5)*z/focal,y:(random()*height-height*.45)*z/focal,z,initialZ:z,size:.28+Math.pow(random(),5)*1.35,alpha:.32+random()*.64,tint:random()};
   });
   skyDrawTime=elapsed;
-  sync();
  }
  function draw(forceLight=false){
   if(document.hidden)return;
@@ -184,10 +188,11 @@
   schedule();
  }
  function sync(){
-  if(density!==(devicePixelRatio||1)||width!==innerWidth||height!==innerHeight)return resize();
   cancel();last=0;
   canvas.hidden=!skyVisible();canvas.dataset.running='false';
-  syncStatusBar();
+  const skyHeight=syncStatusBar();
+  if(density!==(devicePixelRatio||1)||width!==innerWidth||height!==skyHeight)resize(skyHeight);
+  if(overview())updateSkyMetrics();
   if(document.hidden||inactive||calendarOpen())return;
   // Keep the current sky intact behind the opening shelf animation.
   if(transitioning()&&!overview()&&!canvas.hidden&&stats.draws)return;
@@ -211,8 +216,10 @@
   // align it with the shifted search field and cards, even in reduced motion.
   const layout=new ResizeObserver(()=>{
    if(!overview())return;
-   if(topInset()!==measuredInset)sync();
-   else syncStatusBar();
+   const previousInset=measuredInset;
+   const skyHeight=syncStatusBar();
+   if(measuredInset!==previousInset||skyHeight!==height||width!==innerWidth)sync();
+   else updateSkyMetrics();
   });
   layout.observe(masthead,{box:'border-box'});
   layout.observe(document.body,{box:'border-box'});
@@ -224,8 +231,8 @@
  // A window can move between displays without changing its CSS dimensions.
  function trackDisplay(){
   const display=matchMedia('(resolution: '+(devicePixelRatio||1)+'dppx)');
-  display.addEventListener('change',()=>{resize();trackDisplay()},{once:true});
+  display.addEventListener('change',()=>{sync();trackDisplay()},{once:true});
  }
  if(nebula)trackDisplay();
- resize();
+ sync();
 })();

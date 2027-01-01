@@ -63,6 +63,21 @@ test('static export copies only public assets and records; works under a reposit
   assert.match(apple,/apple-mobile-web-app-status-bar-style" content="black-translucent"/);
   assert.match(apple,/viewport-fit=cover/);
   assert.equal(apple.split('<body>')[1],shell.split('<body>')[1]);
+  // Apple has no redirect of its own. Preserve subpaths, query and deep links.
+  assert.doesNotMatch(apple,/location\.replace\(/);
+  const entry=shell.match(/<script>([^<]+)<\/script>/)[1];
+  assert.ok(shell.indexOf(entry)<shell.indexOf('rel="manifest"'));
+  const launch=(userAgent,standalone,search='',hash='')=>{
+   let target;
+   const location={search,hash,replace:path=>{target=new URL(path,'https://example.org/inspiration/').href}};
+   vm.runInNewContext(entry,{navigator:{userAgent,standalone},location});
+   return target;
+  };
+  const iphone='Mozilla/5.0 (iPhone; CPU iPhone OS 18_7_8 like Mac OS X)';
+  assert.equal(launch(iphone,false),'https://example.org/inspiration/ios.html');
+  assert.equal(launch(iphone,false,'?ref=home','#story/test'),'https://example.org/inspiration/ios.html?ref=home#story/test');
+  assert.equal(launch(iphone,true),undefined);
+  for(const platform of ['Macintosh','Android','iPad'])assert.equal(launch(platform,false),undefined);
   const boot=apple.match(/<script>([^<]+)<\/script>/)[1];
   for(const hash of ['','#story/test']){
    const location={hash};
@@ -75,6 +90,28 @@ test('static export copies only public assets and records; works under a reposit
   assert.ok(!files.includes('ObsidianFeedback'));
   for(const asset of assets)assert.ok(files.includes(asset));
  }finally{await rm(temp,{recursive:true,force:true})}
+});
+test('offline launch keeps the Apple and standard documents separate even with a query',async()=>{
+ const scope='https://example.org/inspiration/',listeners={};
+ const self={registration:{scope},addEventListener:(name,fn)=>{listeners[name]=fn}};
+ const caches={match:async(request,{ignoreSearch})=>{
+  const url=new URL(request.url);
+  if(ignoreSearch)url.search='';
+  return url.href;
+ }};
+ vm.runInNewContext(await readFile('app/sw.js','utf8'),{self,URL,caches,fetch:async()=>{throw Error('offline')}});
+ const load=path=>{
+  let response;
+  listeners.fetch({request:{method:'GET',url:new URL(path,scope).href},respondWith:r=>{response=r}});
+  return response;
+ };
+ for(const path of ['./','index.html','ios.html']){
+  assert.equal(await load(path+'?sky=82'),new URL(path,scope).href);
+ }
+ assert.equal(await load('scene.js?v=1'),scope+'scene.js?v=1');
+ for(const path of ['data/content.json?q=1','api/items?i=1','../ios.html','https://other.example/ios.html']){
+  assert.equal(load(path),undefined);
+ }
 });
 test('empty collection cannot replace a working deployment',async()=>{
  const temp=await mkdtemp(join(tmpdir(),'inspiration-empty-'));
