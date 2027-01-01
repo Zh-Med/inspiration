@@ -33,13 +33,29 @@
   nebula?.measure(width,height,panels,stats.pixelRatio,savedPixels,gpu,stars.length);
  }
  const overview=()=>document.body.classList.contains('collections-view');
+ const masthead=document.querySelector('.masthead');
+ const topInset=()=>getComputedStyle(masthead).paddingTop;
+ let measuredInset;
+ // Only the opt-in :sky check needs these layout reads. Edit the text node
+ // in place so the child-list observer never restarts the renderer.
+ function updateSkyMetrics(){
+  const text=document.querySelector('#sky-metrics')?.firstChild;
+  if(!text)return;
+  const sky=canvas.getBoundingClientRect();
+  const inset=topInset();
+  const visible=Math.round(window.visualViewport?.height??innerHeight);
+  const value=`Screen ${screen.width} × ${screen.height} · Page ${innerWidth} × ${innerHeight}\nVisible ${visible} px · Top inset ${inset}\nSky ${Math.round(sky.height)} px · Starts at ${Math.round(sky.top)} px`;
+  if(text.data!==value)text.data=value;
+ }
  // iOS can reserve the status bar outside the web view even in standalone mode.
- // Read the actual layout on route/viewport changes, never in the frame loop.
  function syncStatusBar(){
+  if(overview())updateSkyMetrics();
   if(!window.navigator?.standalone)return;
+  measuredInset=overview()?topInset():null;
   const gap=screen.height-innerHeight;
   const short=overview()&&innerHeight>innerWidth&&Math.abs(screen.width-innerWidth)<=1&&
-    gap>=20&&gap<=80&&parseFloat(getComputedStyle(document.querySelector('.masthead')).paddingTop)===0;
+    gap>=20&&gap<=80&&parseFloat(measuredInset)===0&&
+    Math.abs(canvas.getBoundingClientRect().height-innerHeight)<=1;
   document.documentElement.classList.toggle('sky-below-bar',short);
   const theme=document.querySelector('meta[name="theme-color"]');
   const color=overview()?'#141b25':'#050505';
@@ -169,9 +185,9 @@
  }
  function sync(){
   if(density!==(devicePixelRatio||1)||width!==innerWidth||height!==innerHeight)return resize();
-  syncStatusBar();
   cancel();last=0;
   canvas.hidden=!skyVisible();canvas.dataset.running='false';
+  syncStatusBar();
   if(document.hidden||inactive||calendarOpen())return;
   // Keep the current sky intact behind the opening shelf animation.
   if(transitioning()&&!overview()&&!canvas.hidden&&stats.draws)return;
@@ -185,7 +201,22 @@
  document.addEventListener('collectionsceneupdate',sync);
  const calendar=document.querySelector('#calendar-button');
  if(calendar)new MutationObserver(sync).observe(calendar,{attributes:true,attributeFilter:['aria-expanded']});
- addEventListener('resize',resize);addEventListener('scroll',measure,{passive:true});
+ // A keyboard or a late safe-area update can change only the visible area.
+ // Keep star positions and the existing animation clock when dimensions match.
+ addEventListener('resize',sync);addEventListener('scroll',measure,{passive:true});
+ addEventListener('pageshow',event=>{if(event.persisted)sync()});
+ window.visualViewport?.addEventListener('resize',updateSkyMetrics);
+ if(window.navigator?.standalone&&typeof ResizeObserver!=='undefined'){
+  // The glass is painted into the sky. If the safe area arrives after resize,
+  // align it with the shifted search field and cards, even in reduced motion.
+  const layout=new ResizeObserver(()=>{
+   if(!overview())return;
+   if(topInset()!==measuredInset)sync();
+   else syncStatusBar();
+  });
+  layout.observe(masthead,{box:'border-box'});
+  layout.observe(document.body,{box:'border-box'});
+ }
  addEventListener('blur',()=>{inactive=true;document.documentElement.classList.add('window-inactive');sync()});
  addEventListener('focus',()=>{inactive=false;document.documentElement.classList.remove('window-inactive');sync()});
  document.addEventListener('visibilitychange',sync);motion.addEventListener('change',sync);

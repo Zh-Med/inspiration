@@ -107,6 +107,23 @@ body{background:#050505}.app{max-width:760px}.masthead{border:0;position:relativ
 .collection-card h2{font-size:clamp(10px,2.9vw,14px);font-weight:550;line-height:1.2;letter-spacing:-.3px;margin:0;white-space:nowrap;text-shadow:0 1px 3px #030711cb}
 .collection-updated{flex-shrink:0;color:#f0ece5;text-shadow:0 1px 3px #030711cb}
 .collection-empty{grid-column:1/-1;color:var(--muted);padding-top:18px}
+.sky-check{grid-column:1/-1;justify-self:center;text-align:center;line-height:1.5;font-size:14px;
+ color:#f5f6fa;background:#090e18de;padding:14px 16px;border-radius:18px;font-variant-numeric:tabular-nums}
+.sky-check strong{font-size:16px;font-weight:600;color:#ffefca}
+.sky-check output{display:block;white-space:pre-line;margin:8px 0}
+.sky-check span{color:#ecce90;font-size:13px}
+.sky-check button{display:block;margin:10px auto 0;min-height:44px;padding:0 26px;border-radius:99px;
+ background:#ffefca;color:#17191e;font-weight:600;border:0}
+/* Two page-edge marks only while measuring. Keep them outside the animated grid. */
+.collections-view:has(#sky-metrics)::before{
+ content:"";position:fixed;inset:0 0 auto;height:3px;z-index:5;pointer-events:none;
+ background:linear-gradient(90deg,transparent 13%,#ffda84 13% 28%,transparent 28% 72%,#ffda84 72% 87%,transparent 87%)
+}
+@media(max-height:420px){
+ .collections-view:has(#sky-metrics) .collection-search{margin-bottom:8px}
+ .sky-check{padding:6px 14px;line-height:1.35}
+ .sky-check output,.sky-check button{margin:4px auto}
+}
 
 
 @media(max-width:540px){.collection-card{aspect-ratio:1}}

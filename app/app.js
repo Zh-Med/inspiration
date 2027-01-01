@@ -68,15 +68,15 @@ const collections=[
  {id:'tldr',name:'TLDR',keywords:'English Technology Daily',items:[]},
  {id:'bloggers',name:'Bloggers',keywords:'AI Technology Blogs Authors Bloggers Interviews 科技 博主 访谈',items:[]}
 ].map(c=>({...c,updatedAt:null}));
+function checkingSky(){return /^[:：]sky$/i.test(query.trim())}
 function collectionCards(){
- // Local display check for phones without a connected Web Inspector.
- if(query.trim().toLowerCase()===':sky'){
-  const screenSize=screen.width+' × '+screen.height;
-  const inset=getComputedStyle($('.masthead')).paddingTop;
+ if(checkingSky()){
   const mode=navigator.standalone||matchMedia('(display-mode: standalone)').matches?'Home Screen':'Browser';
-  const entry=document.querySelector('link[rel="manifest"]')?'Standard':'Apple';
-  const sky=$('#night-sky')?.getBoundingClientRect();
-  return `<div class="collection-empty" role="status">Sky · ${mode} · ${entry}<br>Screen ${screenSize} · Page ${innerWidth} × ${innerHeight}<br>Top inset ${esc(inset)} · Sky ${Math.round(sky?.height||0)} px</div>`;
+  const entry=$('link[rel="manifest"]')?'Standard':'Apple';
+  return `<div class="sky-check"><strong>Sky · ${mode} · ${entry}</strong>
+   <output id="sky-metrics">…</output>
+   <span>Gold lines mark the top of the page.</span>
+   <button type="button" id="sky-done">Done</button></div>`;
  }
  const matches=collections.filter(c=>(c.name+' '+(c.keywords||'')).toLowerCase().includes(query.trim().toLowerCase()));
  return matches.length?matches.map(c=>`<a class="collection-card" href="#${c.id}" style="view-transition-name:shelf-${c.id}"><h2>${esc(c.name)}</h2><div class="collection-updated">${c.updatedAt?`<time datetime="${c.updatedAt}" aria-label="${c.id==='bloggers'?'Latest post':'Updated'} ${new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}).format(new Date(c.updatedAt))}">${new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}).format(new Date(c.updatedAt))}</time>`:'<span class="no-update" aria-label="No updates yet">—</span>'}</div></a>`).join(''):'<p class="collection-empty" role="status">No matching collections</p>';
@@ -565,7 +565,24 @@ document.addEventListener('click',e=>{
   toast(on?'Bookmarked':'Bookmark removed');return;
  }
  const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.filter===filter));$('#results').innerHTML=results(active);return}if(e.target.closest('#settings a'))$('#settings').close();const action=e.target.closest('[data-action]')?.dataset.action;if(action==='navigate')location.hash=(location.hash==='#saved'||shelfKindForRoute(location.hash.slice(1)||'today'))?'collections':returnRoute||'today';if(action==='settings'){settings();$('#settings').showModal()}if(action==='close')$('#settings').close();if(action==='back'){if(history.state?.prototypeDetail)history.back();else location.hash=returnRoute||'today'}if(action==='clear'){Content.clear();reading=[];save('reading',reading);settings();toast('Cache cleared. Bookmarks and preferences kept.')}if(action==='export'){const blob=new Blob([JSON.stringify(Content.exportBookmarks([...stories,...tools]),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='inspiration-bookmarks.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}if(action==='notify'){toast('Preview · Your latest edition is ready.')}if(action==='install')$('#install-info').innerHTML='<p class="setting-note">In Safari on iPhone, choose Share → Add to Home Screen. A local HTTP preview does not support full offline installation.</p>';if(action==='reset')$('#reset-confirm').innerHTML='<div class="confirm"><p>This permanently removes bookmarks, passages, votes, history and preferences on this device. Export bookmarks first to keep saved passages. Votes are not included.</p><button data-action="cancel-reset">Cancel</button><button class="danger" data-action="confirm-reset">Confirm reset</button></div>';if(action==='cancel-reset')$('#reset-confirm').innerHTML='';if(action==='confirm-reset'){if(!Content.reset()){toast('Could not reset this device.');return}bookmarks=[];reading=[];prefs={theme:'system',large:false};save('reading',reading);save('prefs',prefs);applyPrefs();settings();render(true);toast('Device data reset')}});
-document.addEventListener('input',e=>{if(e.target.id==='collection-search'){query=e.target.value;$('#collection-results').innerHTML=collectionCards()}if(e.target.id==='search'){query=e.target.value;$('#results').innerHTML=results(active)}});document.addEventListener('change',e=>{if(e.target.id==='theme')prefs.theme=e.target.value;if(e.target.id==='large')prefs.large=e.target.checked;if(['theme','large'].includes(e.target.id)){save('prefs',prefs);applyPrefs()}});
+function searchCollections(input,composing=false){
+ query=input.value;
+ $('#collection-results').innerHTML=collectionCards();
+ if(!composing&&checkingSky())input.blur();
+}
+document.addEventListener('input',e=>{
+ if(e.target.id==='collection-search')searchCollections(e.target,e.isComposing);
+ if(e.target.id==='search'){query=e.target.value;$('#results').innerHTML=results(active)}
+});
+document.addEventListener('compositionend',e=>{
+ if(e.target.id==='collection-search'&&checkingSky())searchCollections(e.target);
+});
+document.addEventListener('click',e=>{
+ if(e.target.id!=='sky-done')return;
+ const input=$('#collection-search');
+ input.value='';searchCollections(input);
+});
+document.addEventListener('change',e=>{if(e.target.id==='theme')prefs.theme=e.target.value;if(e.target.id==='large')prefs.large=e.target.checked;if(['theme','large'].includes(e.target.id)){save('prefs',prefs);applyPrefs()}});
 // Native hash history supports Safari back/forward without capturing edge gestures.
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#story/"],a[href^="#tool/"]');if(a){e.preventDefault();const hash=a.getAttribute('href');if(location.hash===hash)return;positions[currentRoute]=scrollY;if(!currentRoute.includes('/'))returnRoute=currentRoute;history.pushState({prototypeDetail:true},'',hash);currentRoute=hash.slice(1);render()}});
 window.addEventListener('popstate',()=>{currentRoute=location.hash.slice(1)||'today';if(currentRoute!==renderedRoute){if(!currentRoute.includes('/')){filter='All';query=''}render(true)}});

@@ -7,9 +7,11 @@ const scripts=await Promise.all(['sky-gpu','nebula','scene'].map(name=>readFile(
 
 // Exercise the actual production render loop with a deterministic refresh
 // clock. The GL recorder checks allocation and submission, not shader output.
-function phone({reduced=false,link=true,width=390,height=844,standalone=false,screenHeight=height,inset=0}={}){
+function phone({reduced=false,link=true,width=390,height=844,standalone=false,screenHeight=height,inset=0,canvasHeight}={}){
  const rootClasses=new Set(),theme={content:'#141b25'};
  const screen={width,height:screenHeight};
+ const metrics={firstChild:{data:'…'}};
+ let checking=false;
  const events={},classes=new Set(['collections-view']),tasks=new Map(),textures=new Map();
  let now=0,id=0,calendar=false,texture,reads=0,batches=0,draws=0,copies=0,uploads=0,timers=0;
  const frames=[],programs=new Set();
@@ -54,6 +56,7 @@ function phone({reduced=false,link=true,width=390,height=844,standalone=false,sc
  };
  const listen=(n,fn)=>{events[n]=fn};
  const makeCanvas=()=>({dataset:{},width:0,height:0,addEventListener:listen,setAttribute(){},replaceWith(){},
+  getBoundingClientRect:()=>({height:canvasHeight??env.innerHeight,top:0}),
   getContext(kind,opts){
    if(kind!=='webgl2')return ctx;
    for(const key of ['antialias','depth','stencil','preserveDrawingBuffer'])assert.equal(opts[key],false);
@@ -68,20 +71,27 @@ function phone({reduced=false,link=true,width=390,height=844,standalone=false,sc
  const document={hidden:false,addEventListener:listen,createElement:makeCanvas,
    body:{prepend(){},classList:{contains:name=>classes.has(name)}},documentElement:{classList:{add(){},remove(){},
      toggle(name,on){if(on)rootClasses.add(name);else rootClasses.delete(name)}}},
-   querySelector:q=>q==='meta[name="theme-color"]'?theme:q.includes('collection-search')?(classes.has('collections-view')?input:null):button,
+   querySelector:q=>q==='#sky-metrics'?(checking?metrics:null):q==='meta[name="theme-color"]'?theme:q.includes('collection-search')?(classes.has('collections-view')?input:null):button,
    querySelectorAll:()=>classes.has('collections-view')?cards:[]};
  const window={navigator:{standalone},WebGL2RenderingContext:class{},NewsCalendar:{isOpen:()=>calendar}};
+ window.visualViewport={addEventListener:(name,fn)=>listen('visual'+name,fn)};
  function schedule(fn){tasks.set(++id,fn);return id}
  const cancel=k=>tasks.delete(k);
  const env=vm.createContext({window,document,screen,getComputedStyle:()=>({paddingTop:inset+'px'}),
    innerWidth:width,innerHeight:height,devicePixelRatio:3,
    performance:{timeOrigin:0,now:()=>now},addEventListener:listen,MutationObserver:class{observe(){}},
+   ResizeObserver:class{constructor(fn){events.inset=fn}observe(_target,opts){assert.equal(opts.box,'border-box')}},
    matchMedia:q=>({matches:reduced&&q.includes('reduced-motion'),addEventListener(){}}),
    requestAnimationFrame:schedule,cancelAnimationFrame:cancel,clearTimeout:cancel,
    setTimeout(fn){timers++;return schedule(fn)}});
  for(const s of scripts)vm.runInContext(s,env);
  return {frames,events,theme,
   belowBar:()=>rootClasses.has('sky-below-bar'),
+  showCheck(on){checking=on;events.collectionsceneupdate()},
+  metrics:()=>metrics.firstChild.data,
+  visible(h){window.visualViewport.height=h;events.visualresize()},
+  changeInset(top){inset=top;events.inset()},
+  fitSky(h){canvasHeight=h;events.inset()},
   resume(h,top){env.innerHeight=h;inset=top;events.focus()},
   stats:()=>({...window.ScenePerformance.snapshot(),tasks:tasks.size,reads,quads:draws,batches,copies,uploads,timers,
    allocated:[...textures.values()].reduce((sum,t)=>sum+t.bytes,0)}),
@@ -117,10 +127,41 @@ test('iPhone status bar blend is confined to a shortened, zero-inset home viewpo
  p.resume(844,47);assert.equal(p.belowBar(),false);assert.equal(p.stats().stars,299);
  assert.equal(p.stats().tasks,1);
  p.resume(797,0);assert.equal(p.belowBar(),true);
- for(const config of [{standalone:false},{inset:47},{height:844},{height:485},{width:844,height:343,screenHeight:390}]){
+ for(const config of [{standalone:false},{inset:47},{canvasHeight:844},{height:844},{height:485},{width:844,height:343,screenHeight:390}]){
   const other=phone({standalone:true,height:797,screenHeight:844,...config});
   assert.equal(other.belowBar(),false,JSON.stringify(config));
  }
+});
+
+test('visual viewport changes update only the active sky check',()=>{
+ const p=phone({standalone:true,height:797,screenHeight:844});
+ p.visible(450);p.showCheck(true);
+ assert.match(p.metrics(),/Screen 390 × 844 · Page 390 × 797\nVisible 450 px/);
+ const initial=p.stats();
+ p.visible(797);
+ assert.match(p.metrics(),/Visible 797 px · Top inset 0px\nSky 797 px · Starts at 0 px/);
+ assert.equal(p.stats().draws,initial.draws);assert.equal(p.stats().tasks,1);
+ p.resume(844,47);p.visible(844);
+ assert.match(p.metrics(),/Page 390 × 844\nVisible 844 px · Top inset 47px\nSky 844 px/);
+ p.showCheck(false);
+ const closed=p.metrics();p.visible(420);p.events.pageshow({persisted:true});
+ assert.equal(p.metrics(),closed);
+});
+
+test('late iPhone layout updates blend only a shortened sky and realign static glass once per inset',()=>{
+ const p=phone({standalone:true,reduced:true,height:797,screenHeight:844,canvasHeight:844});
+ p.showCheck(true);
+ const initial=p.stats();
+ assert.equal(p.belowBar(),false);
+ p.fitSky(797);assert.equal(p.belowBar(),true);
+ assert.match(p.metrics(),/Sky 797 px/);
+ assert.equal(p.stats().draws,initial.draws);
+ p.changeInset(47);p.changeInset(47);
+ assert.equal(p.belowBar(),false);assert.match(p.metrics(),/Top inset 47px/);
+ assert.equal(p.stats().draws,initial.draws+1);
+ p.changeInset(0);assert.equal(p.belowBar(),true);
+ assert.equal(p.stats().draws,initial.draws+2);
+ assert.equal(p.stats().tasks,0);
 });
 
 test('retains all source dimensions and halves the v80 phone buffer budget',()=>{
